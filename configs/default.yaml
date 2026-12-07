@@ -1,0 +1,89 @@
+seed: 1234
+paths:
+  raw_chbmit: data/raw/chbmit
+  raw_siena: data/raw/siena
+  interim: data/interim
+  processed: data/processed
+  results: results
+  vectors: vectors
+data:
+  dataset: chbmit
+  fs: 256                         # Hz; Siena (512 Hz) is resampled to this
+  channels: [FP1-F7, F7-T7, FP2-F8, F8-T8]   # bipolar names, matched case-insensitively
+  cases: all                      # or an explicit list, e.g. [chb01, chb03]
+  window_s: 2.0                   # 512 samples
+  train_hop_s: 1.0                # overlap allowed inside training data only (R1)
+  eval_hop_s: 2.0                 # non-overlapping at test time and on the board
+labels:
+  sph_min: 5                      # seizure prediction horizon
+  sop_min: 25                     # occurrence period: preictal = [onset-30 min, onset-5 min)
+  leading_gap_min: 30             # a seizure < 30 min after the previous one is not leading
+  interictal_margin_h: 4          # interictal windows are >= 4 h from any seizure
+  min_leading_seizures: 3         # patient inclusion
+  min_interictal_h: 3             # patient inclusion
+  max_seizures_per_day: 10        # patient exclusion
+splits:
+  scheme: loso                    # leave-one-leading-seizure-out, per patient
+  val_tail_fraction: 0.25         # last 25% (by time) of each training fold
+  same_subject_groups: [[chb01, chb21]]
+filter:
+  notch_hz: 60
+  notch_q: 30
+  bandpass_hz: [0.5, 40.0]
+  bandpass_order: 2               # scipy butter N=2 -> 4th-order bandpass = 2 biquads
+  coef_frac_bits: 24              # Q2.24 coefficients, stored as int32
+  state_frac_bits: 16             # state = int16 sample scale x 2^16
+  state_bits: 40                  # hardware state width, saturating
+  settle_s: 30                    # outputs ignored for 30 s after a filter reset
+model:
+  variant: v1                     # v0 = blueprint, v1 = dilated conv3, v2 = long conv1
+  padding: same
+  layers:                         # v1; v0 and v2 live in configs/experiments/
+    - {out: 16, k: 7, stride: 2, dilation: 1, pool: 2}
+    - {out: 32, k: 5, stride: 2, dilation: 1, pool: 2}
+    - {out: 32, k: 5, stride: 1, dilation: 4, pool: 1}
+  head: logit_difference          # score = z1 - z0
+quant:
+  weight_bits: 8
+  act_bits: 8                     # unsigned after ReLU
+  bias_bits: 32
+  scales: power_of_two
+  granularity: per_tensor
+  rounding: half_up               # add 2^(s-1), then arithmetic shift right by s
+  input_shift: auto               # per patient: smallest shift whose 99.9th percentile |x| fits int8
+train:
+  optimizer: adamw
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  batch_size: 256
+  epochs_fp32: 60
+  early_stop_patience: 10         # on validation-tail AUC
+  class_balance: weighted_sampler
+  augment: {amplitude_scale: [0.8, 1.2], time_shift_samples: 64}
+  epochs_qat: 15
+  lr_qat: 2.0e-4
+alarms:
+  smooth_windows: 30              # 60 s moving mean of scores at a 2 s hop
+  threshold_mode: target_fpr      # chosen on validation interictal data only (R2)
+  target_fpr_per_h: 0.15
+  refractory: sph_plus_sop        # no new alarm for 30 min after an alarm
+evaluation:
+  chance_test: snyder
+  alpha: 0.05
+  surrogates: 0                   # set > 0 to add a seizure-time surrogate test
+personalize:
+  base_model: cross_patient       # pretrained without the target patient
+  adabn: true
+  finetune_layers: [fc]           # alternatives: [fc, conv3_affine], [conv3, fc]
+  min_seizures_for_finetune: 1
+hw:
+  board: pynq-z2
+  part: xc7z020clg400-1
+  clock_mhz: 100
+  mac_parallel: 16                # output channels computed in parallel
+  max_channels: 8
+  window_samples: 512
+board:
+  host: pynq                      # hostname or IP address
+  user: xilinx
+  deploy_dir: /home/xilinx/seizure

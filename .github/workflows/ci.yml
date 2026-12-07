@@ -1,0 +1,20 @@
+# Phase 0 CI: install the locked environment and run the host tests.
+# Tests marked `board` or `vivado` are excluded by `make test`.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install uv
+        run: pipx install uv==0.13.13
+      - name: Install the locked environment
+        run: uv sync --locked
+      - name: Host tests
+        run: make test

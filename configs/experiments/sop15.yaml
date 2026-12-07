@@ -1,0 +1,5 @@
+# Shorter seizure occurrence period: preictal = [onset-20 min, onset-5 min).
+# Use with: --config configs/experiments/sop15.yaml
+extends: ../default.yaml
+labels:
+  sop_min: 15

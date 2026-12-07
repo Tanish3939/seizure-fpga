@@ -1,0 +1,57 @@
+# seizure-fpga
+
+> **Research demonstrator, not a medical device.** This project replays recorded EEG from public datasets through an FPGA to study personalised, reconfigurable inference. It does not predict seizures for patients. It has no clinical validation and must not be used for any medical decision. (R15)
+
+Personalised seizure-prediction inference on a TUL PYNQ-Z2 (Zynq-7020). Four bipolar scalp EEG channels at 256 Hz are filtered in fixed-point hardware. An INT8 1D CNN scores every 2-second window in the FPGA fabric, and Python on the ARM cores turns the scores into alarms. A new patient's weights (about 8 KB) swap in over DMA without reloading the bitstream. Results are scored with event-level metrics on CHB-MIT and tested once on the Siena dataset.
+
+- [SPEC.md](SPEC.md) is the full specification: rules, numeric and hardware contracts, and the twelve build phases.
+- [CLAUDE.md](CLAUDE.md) holds the working instructions for Claude Code.
+- [docs/progress.md](docs/progress.md) has the per-phase checklists and the gate log.
+- [docs/decisions.md](docs/decisions.md) logs every choice the spec leaves open, plus open questions.
+
+## Status
+
+Phase 0 (repository bootstrap) is done. Phase 1 (CHB-MIT data pipeline) is next and needs two HUMAN steps first: accepting the CHB-MIT licence, and a machine with enough free disk for the 42.6 GB dataset. See [docs/progress.md](docs/progress.md).
+
+## Quick start (host)
+
+You need `git`, `make` and [uv](https://docs.astral.sh/uv/). uv installs Python 3.11 itself.
+
+```bash
+make setup   # create .venv from uv.lock and install the pre-commit hooks
+make test    # host tests in parallel; tests marked board or vivado are excluded
+make help    # every target and the phase that builds it
+```
+
+Targets for later phases already exist. Until their phase lands they stop with exit status 3 ("not implemented yet").
+
+Pick a config with `CONFIG=` and override single keys with `SET=`:
+
+```bash
+make train CONFIG=configs/experiments/ch8.yaml SET="train.epochs_fp32=5 labels.sop_min=15"
+uv run seizure config --config configs/experiments/model_v0.yaml   # print a resolved config and its SHA-256
+```
+
+Hardware phases (7–8) need Vivado and Vitis HLS 2022.2 or 2023.1 on Linux, and Phases 9–11 need the PYNQ-Z2 board.
+
+## Data and citations (R14)
+
+Raw data is never committed. Downloads go to `data/raw/`, which is git-ignored. Check each dataset's PhysioNet page for its current licence and citation text before downloading; doing so is a HUMAN step in SPEC.md.
+
+**CHB-MIT Scalp EEG Database** (PhysioNet, Open Data Commons Attribution License v1.0)
+
+- Guttag, J. (2010). *CHB-MIT Scalp EEG Database* (version 1.0.0). PhysioNet. https://doi.org/10.13026/C2K01R
+- Shoeb, A. (2009). *Application of Machine Learning to Epileptic Seizure Onset Detection and Treatment.* PhD thesis, Massachusetts Institute of Technology.
+
+**Siena Scalp EEG Database** (PhysioNet, Creative Commons Attribution 4.0)
+
+- Detti, P. (2020). *Siena Scalp EEG Database* (version 1.0.0). PhysioNet. https://doi.org/10.13026/5d4a-j060
+- Detti, P., Vatti, G., & Zabalo Manrique de Lara, G. (2020). EEG Synchronization Analysis for Seizure Prediction: A Study on Data of Noninvasive Recordings. *Processes*, 8(7), 846. https://doi.org/10.3390/pr8070846
+
+**PhysioNet**
+
+- Goldberger, A., Amaral, L., Glass, L., Hausdorff, J., Ivanov, P. C., Mark, R., Mietus, J. E., Moody, G. B., Peng, C.-K., & Stanley, H. E. (2000). PhysioBank, PhysioToolkit, and PhysioNet: Components of a new research resource for complex physiologic signals. *Circulation*, 101(23), e215–e220.
+
+## Safety (R16)
+
+Never connect electrodes on a person to the FPGA board, the PC or anything mains-powered. Live EEG is outside this project. Any such experiment needs an explicit decision, a battery-powered amplifier with a wireless link, and ethics approval.

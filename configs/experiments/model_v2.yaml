@@ -1,0 +1,9 @@
+# Variant v2: long conv1 (k=31) (SPEC.md, N9).
+# Use with: --config configs/experiments/model_v2.yaml
+extends: ../default.yaml
+model:
+  variant: v2
+  layers:
+    - {out: 16, k: 31, stride: 2, dilation: 1, pool: 2}
+    - {out: 32, k: 5, stride: 2, dilation: 1, pool: 2}
+    - {out: 32, k: 3, stride: 1, dilation: 1, pool: 1}

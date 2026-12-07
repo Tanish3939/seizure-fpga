@@ -1,0 +1,77 @@
+[project]
+name = "seizure-fpga"
+version = "0.1.0"
+description = "FPGA-accelerated personalised seizure prediction on a PYNQ-Z2. Research demonstrator, not a medical device."
+readme = "README.md"
+requires-python = "==3.11.*"
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "pandas>=2.1",
+    "pyedflib>=0.1.38",
+    "numba>=0.59",
+    "torch>=2.1,<3",
+    "brevitas>=0.11",
+    "scikit-learn>=1.4",
+    "pyyaml>=6.0",
+    "pydantic>=2.6,<3",
+    "matplotlib>=3.8",
+    "tqdm>=4.66",
+]
+
+[project.optional-dependencies]
+# Optional, for plots only (SPEC.md, Toolchain).
+plots = ["mne>=1.6"]
+
+[project.scripts]
+seizure = "seizure.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-xdist>=3.5",
+    "pre-commit>=3.7",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/seizure"]
+
+[tool.uv]
+# Lock for the machines this project uses: the Linux host and CI, and macOS.
+environments = ["sys_platform == 'linux'", "sys_platform == 'darwin'"]
+
+# On Linux take the CPU-only PyTorch build, which keeps CUDA wheels off the host and CI
+# (the spec says the CPU build is enough). macOS wheels on PyPI are CPU builds already.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib", "-p", "pytester"]
+markers = [
+    "board: needs the PYNQ-Z2 board; deselected on the host",
+    "vivado: needs Vivado or Vitis HLS; deselected on the host",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+# Markdown is excluded so formatting never rewrites code quoted in SPEC.md.
+extend-exclude = ["data", "vectors", "results", "hw/build", "*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "NPY"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["seizure", "board"]

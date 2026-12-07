@@ -1,0 +1,20 @@
+# Local hooks only. They run the tools pinned in uv.lock from the project's
+# environment (.venv, created by `make setup`), so installing them needs no network.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: .venv/bin/ruff check --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff format (check only)
+        entry: .venv/bin/ruff format --check --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: no-raw-data
+        name: no raw data in git (R14)
+        entry: "R14: raw data and EDF files must not be committed; downloads belong in data/raw/, which is git-ignored."
+        language: fail
+        files: '^data/|\.(edf|EDF)(\.seizures)?$'
