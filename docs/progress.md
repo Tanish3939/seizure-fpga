@@ -6,7 +6,7 @@ Each phase's task list is copied here when the phase starts and ticked as work l
 
 | Phase | Date | Git hash | Command | Result |
 |---|---|---|---|---|
-| 0 | | | `make setup && make test` on a clean clone | pending |
+| 0 | 2026-12-07 | `b3e8704` | `make setup && make test` on a fresh `git clone` (macOS arm64) | Passed: 280 tests, exit 0. CI not run yet: the repository has no GitHub remote (HUMAN). |
 
 ## Phase 0: Repository bootstrap
 
@@ -25,7 +25,7 @@ Gate: `make setup && make test` passes on a clean clone; CI is green; `load_conf
 
 Gate checks:
 
-- [ ] `make setup && make test` on a clean clone
+- [x] `make setup && make test` on a clean clone (`b3e8704`, 280 passed)
 - [x] `load_config('configs/default.yaml')` round-trips (`tests/test_config.py::test_round_trip`)
 - [x] Unknown keys raise (`tests/test_config.py`, unknown-key tests)
 - [ ] CI green: needs the repository pushed to GitHub (HUMAN)
