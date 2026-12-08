@@ -1,0 +1,11 @@
+# Data on the external drive SU700 of the development Mac (docs/decisions.md, D2).
+# The Mac's internal disk is too small for CHB-MIT (42.6 GB), so raw data, caches,
+# window tables and folds live on the drive. results/ and vectors/ stay in the repository.
+#
+#   make data CONFIG=configs/experiments/external_data.yaml
+extends: ../default.yaml
+paths:
+  raw_chbmit: /Volumes/SU700/seizure-fpga-data/raw/chbmit
+  raw_siena: /Volumes/SU700/seizure-fpga-data/raw/siena
+  interim: /Volumes/SU700/seizure-fpga-data/interim
+  processed: /Volumes/SU700/seizure-fpga-data/processed

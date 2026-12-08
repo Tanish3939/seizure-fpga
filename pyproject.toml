@@ -67,8 +67,9 @@ markers = [
 line-length = 100
 target-version = "py311"
 src = ["src", "tests"]
-# Markdown is excluded so formatting never rewrites code quoted in SPEC.md.
-extend-exclude = ["data", "vectors", "results", "hw/build", "*.md"]
+# Markdown is excluded so formatting never rewrites code quoted in SPEC.md. "./" anchors
+# a pattern at the repo root: a bare "data" would also skip src/seizure/data and tests/data.
+extend-exclude = ["./data", "./vectors", "./results", "hw/build", "*.md"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "NPY"]

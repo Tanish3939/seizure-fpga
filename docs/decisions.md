@@ -14,7 +14,7 @@ This is a dated log of every choice the spec leaves open (CLAUDE.md). Each entry
 
 The spec's host is Ubuntu 22.04 on x86-64. Phase 0 was built and tested on macOS 26.6 on Apple Silicon (arm64), the machine Claude Code ran on. Phases 0–6 are plain Python and run here. Vivado and Vitis HLS do not run on macOS, so Phases 7–8 need a Linux x86-64 machine (open question O1). CI runs on `ubuntu-22.04` as the spec asks, so every push is also tested on the spec's OS.
 
-### D2. Disk space (HUMAN, open)
+### D2. Disk space (HUMAN, decided)
 
 This Mac had about 11 GB free after `make setup`. CHB-MIT alone is 42.6 GB, and the spec budgets about 120 GB. `make data` cannot run here as things stand. Options:
 
@@ -23,6 +23,8 @@ This Mac had about 11 GB free after `make setup`. CHB-MIT alone is 42.6 GB, and 
 - Use the spec's fallback of downloading only the included cases plus a few spares. That still needs well over 11 GB.
 
 Decide before Phase 1.
+
+**Decided by the user on 2026-12-07:** the data lives on the external drive SU700, in `/Volumes/SU700/seizure-fpga-data/`. `configs/experiments/external_data.yaml` points `paths.raw_chbmit`, `paths.raw_siena`, `paths.interim` and `paths.processed` there, so Phase 1 runs as `make data CONFIG=configs/experiments/external_data.yaml`. The default config keeps the spec's `data/` paths. To combine the drive with another experiment, extend `external_data.yaml` or pass the four paths with `SET=`. The drive is exFAT (D24).
 
 ### D3. Python, uv and the lock file
 
@@ -89,6 +91,121 @@ As a result, `--set model.variant=v0` on its own is rejected, with a message poi
 - Pack takes only scalars or 1-D arrays, so callers state the layout. For example, `x.T.reshape(-1)` gives H3's time-major order. Unpack needs a count that matches the number of words exactly.
 - I added `words_to_bytes` and `bytes_to_words` (little-endian) for blobs and vectors.
 
+### D12. Phase 1 started before the Phase 0 CI check
+
+CLAUDE.md says not to start a phase before the previous phase's acceptance tests pass. Phase 0's gate is met except "CI is green", which needs the repository pushed to GitHub (HUMAN; there is no remote yet). On 2026-12-07 the user chose to go on with Phase 1 and log the exception. The CI check stays unticked in `docs/progress.md` until the workflow passes.
+
+### D13. CHB-MIT licence (HUMAN)
+
+On 2026-12-07, before anything was downloaded, the user read the licence on the PhysioNet page of the CHB-MIT Scalp EEG Database v1.0.0 (Open Data Commons Attribution License v1.0) and accepted it. The citations are in the README, and the Phase 1 report names the licence. Siena's licence is a separate HUMAN step in Phase 10.
+
+### D14. Validation set: the latest other block (O2)
+
+The spec gives two rules. R2 says validation is "the last 25% (by time) of each training fold" (`splits.val_tail_fraction`). Task 1.7 says it is "the block whose leading seizure is latest among the others". On 2026-12-07 the user chose Task 1.7's rule.
+
+- LOSO fold i validates on block N-1, or on block N-2 when i = N-1 (blocks numbered from 0), and trains on the other blocks.
+- `splits.val_tail_fraction` stays in the config because the spec defines it, but nothing reads it; its comment says so. The comment on `train.early_stop_patience` now reads "validation-block window AUC", as Task 4.3 says.
+- R2's purpose still holds: the leakage check covers validation windows and the validation stream as well as training windows.
+- Consequences for later phases:
+  - The last block usually runs to the end of the recording, so in N-1 of the N LOSO folds the validation block is large, often larger than the training set. The Phase 1 report gives the median training and validation windows per fold for every case.
+  - The chronological fold (the spec's "train on blocks 1…N-2, validate on N-1, test on N") is identical to the last LOSO fold. It is kept as its own entry because the spec names it.
+
+### D15. How the leakage property test runs
+
+The user chose on 2026-12-07 to run it on synthetic data in `make test` and also as a check inside `make data`.
+
+- `make test`, and so CI, runs the property in `tests/data/test_splits.py` on 40 random cases seeded from the config seed. The cases run at 2 Hz, where every sample time is exact, and draw random horizons so that all three cut rules of D21 occur. Each runs with no buffer and with the configured buffer.
+  - For every fold, a brute-force reference marks each test-block sample. It checks that no training window, validation window or validation-stream window holds a test-block sample, or a sample within the buffer.
+  - It also checks that the test stream covers the whole test block, and that no window outside the buffer is dropped.
+  - A planted leak shows the reference is not vacuous.
+  - Three more cases at 256 Hz with the default config run `check_fold` plus a check on window times.
+- `build-data` runs `check_fold` on every fold of every real included case. A leak fails the build. The result is written to `folds.json`, `cases.json` and the report.
+- So the property is tested on every push without the 42.6 GB download, and the real folds are checked whenever they are built.
+
+### D16. Download details (Task 1.1)
+
+- "The project's `SHA256SUMS.txt`" is read as PhysioNet's checksum file for the CHB-MIT 1.0.0 project; PhysioNet calls each dataset release a project.
+  - It lists 856 files: 686 EDF files, 141 `.seizures` files, 24 summaries, and `ANNOTATORS`, `RECORDS`, `RECORDS-WITH-SEIZURES`, `SUBJECT-INFO` and `shoeb-icml-2010.pdf`.
+  - All 856 files are mirrored.
+- The checksum file is fetched once over HTTPS and kept; delete it to fetch it again. Its own SHA-256 goes into `cases.json` and the report.
+- Each file downloads into a `.part` file and resumes with an HTTP range request. It is renamed into place only when its SHA-256 matches. A resumed file that fails the check is fetched once more from scratch. Network errors are retried 5 times with a growing pause. A full disk stops the run with a clear message.
+- `.verified.json` in the raw directory records the size, modification time and digest of each verified file. A complete re-run therefore makes no network request and reads no file contents: the no-op the spec asks for. A file whose size or time changed is hashed again, and downloaded again if the digest differs.
+- `--cases` picks case folders; the top-level files always come along. `--jobs N` (default 4) sets how many files download at once. The full download ran at about 41 MB/s.
+- `build-data` refuses to run while any file of the selected cases is missing or unverified.
+
+### D17. Timeline placement (Task 1.4)
+
+Files are placed by their EDF header start, date and time of day together. I surveyed all 24 cases before choosing:
+
+- The header dates are surrogates, but each case is consistent: every midnight crossing advances the date, and no two files overlap.
+- Where the summary gives a start time, it agrees with the header within 2 s for every file.
+- Some gaps exceed a day: chb10 (95.8 h), chb11 (24.2 h), chb17 (48.2 h) and chb18 (about 24 h). A rule that used only the time of day, adding a day at each apparent rollover, would shorten them.
+- chb03_25 was recorded before chb03_24, so name order is not time order.
+
+Files are therefore ordered by header start, and names only break exact ties. Starts are then strictly increasing, which covers day rollover. Two files starting at the same second, or overlapping, are errors.
+
+A summary start more than 2 s from the header is logged with the difference. The comparison is modulo a day, because summary hours may exceed 23. Files without a summary start (all of chb24) are noted as unchecked. Recorded hours count every file, including those dropped for missing channels.
+
+### D18. Summary and annotation quirks
+
+- chb09_08.edf closes its second seizure with "Seizure 1 End Time". Starts and ends are paired by position, and the mismatch is noted. Anything else unexpected in a summary is an error, so a changed release cannot pass silently.
+- chb24's summary has no start or end times, and 10 of its EDF files are not listed. An unlisted file is treated as seizure-free only if `RECORDS-WITH-SEIZURES` does not list it and it has no `.seizures` file; otherwise the build stops. All 10 pass, and the report names them.
+- `RECORDS-WITH-SEIZURES` lists chb07_18.edf, but the summary puts the seizure in chb07_19.edf. The summaries are used, and the report's cross-checks list every disagreement between the summaries, `RECORDS-WITH-SEIZURES` and the `.seizures` files.
+
+### D19. Numeric contract N2 in practice
+
+- Samples are read with pyedflib's `digital=True` and cached as int16. CHB-MIT headers declare a digital range of −2048…2047, but some samples go beyond it. All of them fit int16, so nothing is clipped.
+- µV per count comes from each channel's header: the physical range divided by the digital range, with the unit converted to µV.
+- Each case has a single scale: 0.586 µV per count in chb10, 0.977 in chb15, and 0.3907 in the other 22 cases. N2's 1% rule therefore rescales nothing. The code still applies it (round half up, saturate to int16) and would log any rescale in the timeline notes.
+
+### D20. Labelling details (Task 1.5)
+
+- The 80% coverage rule for scorable seizures is the constant `SCORABLE_MIN_COVERAGE` in `labels.py`. The spec states it in the task text, and the config has no key for it.
+- Leading: the gap is measured from the latest offset of all earlier seizures. In CHB-MIT seizures never overlap, so this is the previous seizure. A gap of exactly `leading_gap_min` counts as leading.
+- A window [t_start, t_end) is preictal when t_start ≥ onset − SPH − SOP and t_end ≤ onset − SPH. Every sample then lies in [onset − 30 min, onset − 5 min), as the config comment writes it. Interictal needs t_end ≤ onset − margin or t_start ≥ offset + margin, for every seizure.
+- A window that overlaps any seizure is never preictal (R5). With the default config this cannot happen, because a leading seizure's preictal span starts after the previous offset. It matters only for experiments with `leading_gap_min` below SPH + SOP. Where two scorable seizures' spans overlap (again only in such experiments), a window takes the earlier seizure's id.
+- Interictal hours for inclusion count evaluation-stream windows labelled interictal, times `eval_hop_s`: the interictal time the models can actually use.
+- Seizures per day divide all seizures by the recorded days: total file duration, without the gaps.
+- With these rules 16 of the 24 cases are included, where the spec expected roughly a dozen (Truong et al. kept 13). No rule was tuned to change the count. **Flag for the user.**
+
+### D21. Blocks and folds (Task 1.7)
+
+- Only scorable leading seizures make blocks. Each cut starts at the midpoint of the seizure-free interval between two of them, from the earlier one's offset to the later one's onset. Two limits apply:
+  - The cut moves earlier if needed, so the later seizure's preictal span lies wholly in its own block. chb01 needs this: a 34-minute gap puts the plain midpoint inside the next preictal span.
+  - It never moves earlier than the earlier seizure's offset.
+- The first block starts at the case's first sample, and the last block ends with its last file.
+- A window belongs to a block only if the block wholly contains it. Windows that straddle a cut get `block_id` -1 and are never used.
+- The boundary buffer drops training windows, validation windows and validation-stream windows that come within `boundary_buffer_min` of either edge of the test block. The test block itself stays whole.
+- Folds need at least 3 blocks, which the inclusion rule (`min_leading_seizures: 3`) guarantees for included cases.
+- `folds.json` names windows as `[start, stop)` row ranges into the two window tables. It is written for every case: an excluded case gets its blocks and no folds. Each file carries the config hash, git commit and seed (R12).
+
+### D22. Cross-patient folds (for Phase 6)
+
+There is one fold per subject among the included cases. A subject is an entry of `same_subject_groups` (chb01 with chb21) or a single case. Each fold tests on the subject's included cases and trains on every other included case, so chb01 and chb21 are never on opposite sides (R6). The folds are written to `processed/cross_patient_folds.json`.
+
+### D23. Layout and CLI additions for Phase 1
+
+- `src/seizure/data/build.py` is the `build-data` driver; the layout lists the stage modules but no driver.
+- `configs/experiments/external_data.yaml` holds the drive paths (D2).
+- Outputs beyond the spec's:
+  - `processed/cases.json`, the report's rows plus provenance;
+  - `processed/cross_patient_folds.json`;
+  - `.verified.json` in the raw directory.
+- Tests live in `tests/data/`, and synthetic summary snippets in `tests/fixtures/chbmit/`. The tests write their own small EDF files, so no binary fixture is committed.
+- CLI: `download` and `build-data` take `--cases chb01,chb02` and `--jobs N`, and `build-data` takes `--report PATH`. Without `--cases`, both use `data.cases`.
+- Beyond Task 1.8's table, the report adds:
+  - a second table with usable and preictal hours, blocks, folds, window counts, per-fold medians and the leakage result;
+  - the notes logged while building;
+  - the dataset cross-checks.
+
+### D24. macOS companion files on the exFAT drive
+
+macOS writes a `._name` file next to each file it creates on an exFAT drive. Every directory listing in the pipeline skips names that start with ".", so these never count as EDF files or annotations. They are not part of the release and not in `SHA256SUMS.txt`.
+
+### D25. Lint scope
+
+`pyproject.toml` excluded `"data"` from ruff. That pattern matches every directory named `data`, so `make lint` and the pre-commit hooks skipped `src/seizure/data/` and `tests/data/`. The patterns are now anchored at the repository root (`./data`, `./vectors`, `./results`), so all Phase 1 code is linted.
+
 ## Open questions
 
 I found these while transcribing the spec. CLAUDE.md says not to change contracts silently, so nothing here has been changed. Each one is to be raised when its phase starts.
@@ -96,7 +213,6 @@ I found these while transcribing the spec. CLAUDE.md says not to change contract
 | # | Phase | Question |
 |---|---|---|
 | O1 | 7–8 | Which Linux x86-64 machine runs Vivado and Vitis HLS? (HUMAN) |
-| O2 | 1 | Which validation set? R2 says "the last 25% (by time) of each training fold" (`splits.val_tail_fraction`). Task 1.7 says "the block whose leading seizure is latest among the others". The config comment says "validation-tail AUC" and Task 4.3 says "validation-block window AUC". |
 | O3 | 2 | The Task 2.3 formula gives λ = 0.20526 per hour, chance sensitivity 0.26249 and p = 0.11712. The spec quotes ≈26.3% and ≈0.118, and p matches only if the sensitivity is first rounded to 0.263. Proposal: test with an absolute tolerance of 0.001. |
 | O4 | 3 | N3 int64 margin. With \|state\| < 2^38 each product fits int64, but b1·x − a1·y can reach 1.99 × 2^63 with the default coefficients. Asserting \|state\| < 2^37 closes the gap; real states are near 2^33. Separately, section 3's b1 is exactly −2.0 = −2^25, the most negative 26-bit value: it fits, with no room to spare. |
 | O5 | 4 | The N9 parameter counts (8,274 for v1) exclude BatchNorm, and the FP32 SeizureNet1D has 160 more BN affine parameters. Proposal: count conv and linear parameters, which equal the folded model's count. |
@@ -106,3 +222,5 @@ I found these while transcribing the spec. CLAUDE.md says not to change contract
 | O9 | 9 | `board/` layout: the layout lists `driver.py`, `verify.py` and `benchmark.py`, but Phases 9–11 use `board/driver/seizure_accel.py`, `board/verify/{run_vectors,replay_stream}.py`, `board/benchmark/bench.py` and `board/demo/run_demo.py`. `_golden` lists `filter.py` (the module is `filter_fixed.py`) and also needs `fixed.py` and `alarms.py`. Register offsets come from `ip.register_map` in H1 but from generated constants in Task 9.2. The golden model's optional numba import clashes with R11 on the board. "Unpack output as H4" in Task 9.2 probably means H2. |
 | O10 | 9 | Does `make deploy` use rsync over SSH (Toolchain) or scp (Task 9.1)? |
 | O11 | 10 | The benchmark covers "1, 2, 4 and 8" channels, but H1 allows 2, 4, 6 and 8. The C baseline file is `cnn_int8.c` in the layout but `cnn_int.c` in Task 10.1. Task 10.4 says `channels.selected`, but the key is `data.channels`. |
+
+Settled: O2, the validation set, on 2026-12-07 (D14).

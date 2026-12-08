@@ -6,6 +6,8 @@ has not landed yet exit with status 3, so a ``make`` target can never pass a gat
 accident.
 
     seizure config --config configs/experiments/ch8.yaml   # print the resolved config
+    seizure download --cases chb01,chb02                    # partial mirror for development
+    seizure build-data --jobs 4                             # timelines, windows, folds, report
     seizure train --set train.epochs_fp32=5                 # once Phase 4 lands
 """
 
@@ -13,21 +15,23 @@ from __future__ import annotations
 
 import argparse
 import logging
+import re
 import sys
 from collections.abc import Callable, Sequence
+from pathlib import Path
 
 from seizure.config import Config, ConfigError, config_hash, dump_config, load_config
 
 DEFAULT_CONFIG = "configs/default.yaml"
+EXIT_FAILED = 1
 EXIT_BAD_CONFIG = 2
 EXIT_NOT_IMPLEMENTED = 3
+DEFAULT_JOBS = 4
 
 Handler = Callable[[Config, argparse.Namespace], int]
 
 #: Sub-commands still to be built: name -> (phase that builds it, help text).
 STUBS: dict[str, tuple[int, str]] = {
-    "download": (1, "mirror CHB-MIT from PhysioNet with SHA-256 checks and resume"),
-    "build-data": (1, "build timelines, raw caches, window tables and folds"),
     "baseline": (2, "train and evaluate the band-power baseline"),
     "filter-golden": (3, "build filter coefficients and the filtered int16 cache"),
     "train": (4, "train FP32 CNNs per patient with leave-one-seizure-out"),
@@ -42,6 +46,74 @@ STUBS: dict[str, tuple[int, str]] = {
 def _cmd_config(cfg: Config, args: argparse.Namespace) -> int:
     sys.stdout.write(dump_config(cfg))
     sys.stdout.write(f"# sha256: {config_hash(cfg)}\n")
+    return 0
+
+
+def _case_list(text: str) -> tuple[str, ...]:
+    """Parse ``--cases chb01,chb02``."""
+    cases = tuple(part.strip() for part in text.split(",") if part.strip())
+    if not cases or any(not re.fullmatch(r"chb\d{2}", case) for case in cases):
+        raise argparse.ArgumentTypeError(f"expected a list like chb01,chb02, got {text!r}")
+    return cases
+
+
+def _positive_int(text: str) -> int:
+    """Parse ``--jobs N``."""
+    try:
+        value = int(text)
+    except ValueError:
+        value = 0
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"expected a positive whole number, got {text!r}")
+    return value
+
+
+def _selected_cases(cfg: Config, args: argparse.Namespace) -> tuple[str, ...] | None:
+    """Cases from ``--cases``, else from ``data.cases``; ``None`` means all of them."""
+    if args.cases:
+        return args.cases
+    return None if cfg.data.cases == "all" else tuple(cfg.data.cases)
+
+
+def _cmd_download(cfg: Config, args: argparse.Namespace) -> int:
+    from seizure.data.download import CHBMIT_URL, DownloadError, mirror
+
+    if cfg.data.dataset != "chbmit":
+        print(
+            "seizure download: only CHB-MIT is mirrored here; Siena comes in Phase 10.",
+            file=sys.stderr,
+        )
+        return EXIT_BAD_CONFIG
+    dest = Path(cfg.paths.raw_chbmit)
+    try:
+        result = mirror(CHBMIT_URL, dest, _selected_cases(cfg, args), jobs=args.jobs)
+    except DownloadError as exc:
+        print(f"seizure download: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    print(
+        f"{dest}: {result.files} files verified against SHA256SUMS.txt "
+        f"({result.downloaded} downloaded, {result.bytes_fetched / 1e9:.2f} GB; "
+        f"{result.already_verified + result.rehashed_ok} already complete)"
+    )
+    return 0
+
+
+def _cmd_build_data(cfg: Config, args: argparse.Namespace) -> int:
+    from seizure.data.build import BuildError, build_all
+
+    try:
+        results = build_all(
+            cfg, _selected_cases(cfg, args), jobs=args.jobs, report_path=Path(args.report)
+        )
+    except BuildError as exc:
+        print(f"seizure build-data: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    included = [r.case for r in results if r.included]
+    folds = sum(r.n_folds for r in results)
+    print(
+        f"{len(results)} cases built; {len(included)} included ({', '.join(included) or 'none'}); "
+        f"leakage check passed on {folds} folds; report: {args.report}"
+    )
     return 0
 
 
@@ -82,6 +154,41 @@ def build_parser() -> argparse.ArgumentParser:
         "config", parents=[common], help="print the resolved config and its SHA-256"
     )
     config_cmd.set_defaults(handler=_cmd_config)
+
+    jobs = argparse.ArgumentParser(add_help=False)
+    jobs.add_argument(
+        "--cases",
+        type=_case_list,
+        default=None,
+        metavar="chb01,chb02",
+        help="only these cases (default: data.cases from the config)",
+    )
+    jobs.add_argument(
+        "--jobs",
+        type=_positive_int,
+        default=DEFAULT_JOBS,
+        metavar="N",
+        help=f"work on N files or cases at a time (default {DEFAULT_JOBS})",
+    )
+    download_cmd = sub.add_parser(
+        "download",
+        parents=[common, jobs],
+        help="mirror CHB-MIT from PhysioNet with SHA-256 checks and resume [Phase 1]",
+    )
+    download_cmd.set_defaults(handler=_cmd_download)
+    build_cmd = sub.add_parser(
+        "build-data",
+        parents=[common, jobs],
+        help="build timelines, raw caches, window tables, folds and the Phase 1 report [Phase 1]",
+    )
+    build_cmd.add_argument(
+        "--report",
+        default="reports/phase1_data.md",
+        metavar="PATH",
+        help="where to write the Phase 1 report (default: reports/phase1_data.md)",
+    )
+    build_cmd.set_defaults(handler=_cmd_build_data)
+
     for name, (phase, text) in STUBS.items():
         stub_cmd = sub.add_parser(name, parents=[common], help=f"{text} [Phase {phase}]")
         stub_cmd.set_defaults(handler=_stub(name, phase))

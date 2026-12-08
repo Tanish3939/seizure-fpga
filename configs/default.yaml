@@ -24,8 +24,9 @@ labels:
   max_seizures_per_day: 10        # patient exclusion
 splits:
   scheme: loso                    # leave-one-leading-seizure-out, per patient
-  val_tail_fraction: 0.25         # last 25% (by time) of each training fold
+  val_tail_fraction: 0.25         # last 25% (by time) of each training fold; unused, see decisions D14 (O2)
   same_subject_groups: [[chb01, chb21]]
+  boundary_buffer_min: 10         # Task 1.7: drop train/val windows within 10 min of a test-block edge
 filter:
   notch_hz: 60
   notch_q: 30
@@ -57,7 +58,7 @@ train:
   weight_decay: 1.0e-4
   batch_size: 256
   epochs_fp32: 60
-  early_stop_patience: 10         # on validation-tail AUC
+  early_stop_patience: 10         # on validation-block window AUC (Task 4.3; decisions D14)
   class_balance: weighted_sampler
   augment: {amplitude_scale: [0.8, 1.2], time_shift_samples: 64}
   epochs_qat: 15

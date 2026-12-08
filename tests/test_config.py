@@ -23,12 +23,12 @@ from seizure.config import (
     load_config,
 )
 
-EXPERIMENTS = ("model_v0.yaml", "model_v2.yaml", "ch8.yaml", "sop15.yaml")
+EXPERIMENTS = ("model_v0.yaml", "model_v2.yaml", "ch8.yaml", "sop15.yaml", "external_data.yaml")
 
 #: Keys that later phases of the spec add to default.yaml (Task 1.7 adds
 #: splits.boundary_buffer_min; Phase 6 adds personalize keys). Each phase adds its
 #: keys here when it lands, so the comparison with SPEC.md stays exact.
-SPEC_ADDITIONS: dict[str, dict] = {}
+SPEC_ADDITIONS: dict[str, dict] = {"splits": {"boundary_buffer_min": 10}}
 
 
 @pytest.fixture(scope="module")
@@ -210,6 +210,12 @@ def test_experiments_change_only_their_keys(
         "model_v2.yaml": {"model.variant", "model.layers"},
         "ch8.yaml": {"data.channels"},
         "sop15.yaml": {"labels.sop_min"},
+        "external_data.yaml": {
+            "paths.raw_chbmit",
+            "paths.raw_siena",
+            "paths.interim",
+            "paths.processed",
+        },
     }[name]
     assert changed == expected
     assert base["seed"] == exp["seed"]
@@ -253,6 +259,7 @@ def test_experiment_plus_override(repo_root: Path) -> None:
         "alarms.target_fpr_per_h=0",
         "evaluation.alpha=1.5",
         "splits.same_subject_groups=[[chb01]]",
+        "splits.boundary_buffer_min=-1",
         "personalize.finetune_layers=[]",
         "personalize.finetune_layers=[conv9]",
         "hw.window_samples=1024",

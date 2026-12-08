@@ -143,6 +143,7 @@ class SplitsCfg(_Section):
     scheme: Literal["loso"]
     val_tail_fraction: OpenUnit
     same_subject_groups: tuple[tuple[NonEmptyStr, ...], ...]
+    boundary_buffer_min: NonNegInt  # Task 1.7: drop train/val windows this close to a test block
 
     @field_validator("same_subject_groups")
     @classmethod

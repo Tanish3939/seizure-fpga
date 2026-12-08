@@ -1,0 +1,47 @@
+Data Sampling Rate: 256 Hz
+*************************
+
+Channels in EDF Files:
+**********************
+Channel 1: FP1-F7
+Channel 2: F7-T7
+Channel 3: -
+Channel 4: FP2-F8
+Channel 5: F8-T8
+
+File Name: chb92_01.edf
+File Start Time: 10:00:00
+File End Time: 11:00:00
+Number of Seizures in File: 0
+
+Channels changed:
+*****************
+Channel 1: F7-CS2
+Channel 2: T7-CS2
+Channel 3: -
+Channel 4: 01
+Channel 5: FP2-CS2
+
+File Name: chb92_02.edf
+File Start Time: 11:00:10
+File End Time: 12:00:10
+Number of Seizures in File: 0
+
+File Name: chb92_03.edf
+File Start Time: 12:00:20
+File End Time: 13:00:20
+Number of Seizures in File: 0
+
+Channels changed:
+*****************
+Channel 1: FP1-F7
+Channel 2: F7-T7
+Channel 3: FP2-F8
+Channel 4: F8-T8
+
+File Name: chb92_04.edf
+File Start Time: 13:00:30
+File End Time: 14:00:30
+Number of Seizures in File: 1
+Seizure 1 Start Time: 100 seconds
+Seizure 1 End Time: 150 seconds

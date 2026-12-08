@@ -1,0 +1,21 @@
+Data Sampling Rate: 256 Hz
+*************************
+
+Channels in EDF Files:
+**********************
+Channel 1: FP1-F7
+Channel 2: F7-T7
+Channel 3: FP2-F8
+Channel 4: F8-T8
+
+File Name: chb93_01.edf
+Number of Seizures in File: 2
+Seizure Start Time: 480 seconds
+Seizure End Time: 505 seconds
+Seizure Start Time: 2451 seconds
+Seizure End Time: 2476 seconds
+
+File Name: chb93_03.edf
+Number of Seizures in File: 1
+Seizure Start Time: 231 seconds
+Seizure End Time: 260 seconds
