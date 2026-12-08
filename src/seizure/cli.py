@@ -10,7 +10,8 @@ accident.
     seizure build-data --jobs 4                             # timelines, windows, folds, report
     seizure baseline --cases chb01,chb03                    # band-power baseline and report
     seizure filter-golden --jobs 4                          # filter coefficients and cache
-    seizure train --set train.epochs_fp32=5                 # once Phase 4 lands
+    seizure train --jobs 8 --set train.epochs_fp32=5        # FP32 CNNs, every fold
+    seizure train-report --run configs/default.yaml ...     # variant choice, Phase 4 report
 """
 
 from __future__ import annotations
@@ -28,13 +29,21 @@ DEFAULT_CONFIG = "configs/default.yaml"
 EXIT_FAILED = 1
 EXIT_BAD_CONFIG = 2
 EXIT_NOT_IMPLEMENTED = 3
+#: ``train-report`` chose a variant but docs/decisions.md at HEAD does not record it yet.
+EXIT_NOT_PREREGISTERED = 4
 DEFAULT_JOBS = 4
+#: The four runs of Task 4.4: v0, v1 and v2 on 4 channels, v1 on 8 channels.
+DEFAULT_TRAIN_RUNS = (
+    "configs/experiments/model_v0.yaml",
+    "configs/default.yaml",
+    "configs/experiments/model_v2.yaml",
+    "configs/experiments/ch8.yaml",
+)
 
 Handler = Callable[[Config, argparse.Namespace], int]
 
 #: Sub-commands still to be built: name -> (phase that builds it, help text).
 STUBS: dict[str, tuple[int, str]] = {
-    "train": (4, "train FP32 CNNs per patient with leave-one-seizure-out"),
     "quant": (5, "run QAT, export INT8 profiles and write the quantisation report"),
     "vectors": (5, "write golden test vectors for HLS and the board"),
     "personalize": (6, "build base and per-patient profiles"),
@@ -182,6 +191,61 @@ def _cmd_filter_golden(cfg: Config, args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_train(cfg: Config, args: argparse.Namespace) -> int:
+    from seizure.train.train_fp32 import TrainError, run_dir, run_train
+
+    try:
+        results = run_train(cfg, _selected_cases(cfg, args), jobs=args.jobs)
+    except TrainError as exc:
+        print(f"seizure train: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    v = results["validation"]
+    print(
+        f"{cfg.model.variant} on {cfg.n_channels} channels: {v['n_folds']} folds trained in "
+        f"{len(results['cases'])} cases, {len(results['skipped'])} skipped; mean validation "
+        f"window AUC {v['mean_auc']:.4f}; results: {run_dir(cfg) / 'results.json'}"
+    )
+    return 0
+
+
+def _cmd_train_report(cfg: Config, args: argparse.Namespace) -> int:
+    from seizure.train.fp32_report import (
+        DIGEST_CHARS,
+        ReportError,
+        decision_entry,
+        run_train_report,
+    )
+
+    runs = args.runs or list(DEFAULT_TRAIN_RUNS)
+    try:
+        written, selection = run_train_report(
+            cfg, runs, args.overrides, report_path=Path(args.report)
+        )
+    except ReportError as exc:
+        print(f"seizure train-report: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    for entry in selection["runs"]:
+        mark = "  <- chosen" if entry["run"] == selection["chosen"] else ""
+        print(
+            f"{entry['run']:<16} {entry['n_folds']:>3} folds  mean validation AUC "
+            f"{entry['mean_val_auc']:.4f}{mark}"
+        )
+    if not written:
+        print(
+            "\nThe choice must be recorded before any test table is written (Task 4.4). Add "
+            "this to docs/decisions.md, commit it, then run this command again:\n\n"
+            + decision_entry(selection)
+        )
+        print(
+            f"seizure train-report: docs/decisions.md at HEAD does not quote selection sha256 "
+            f"{selection['sha256'][:DIGEST_CHARS]} yet",
+            file=sys.stderr,
+        )
+        return EXIT_NOT_PREREGISTERED
+    print(f"chosen: {selection['chosen']}; report: {args.report}")
+    return 0
+
+
 def _stub(name: str, phase: int) -> Handler:
     def handler(cfg: Config, args: argparse.Namespace) -> int:
         print(
@@ -277,6 +341,32 @@ def build_parser() -> argparse.ArgumentParser:
         help="where to write the Phase 3 report (default: reports/phase3_filter.md)",
     )
     filter_cmd.set_defaults(handler=_cmd_filter_golden)
+    train_cmd = sub.add_parser(
+        "train",
+        parents=[common, jobs],
+        help="train FP32 CNNs on every fold of the configured variant [Phase 4]",
+    )
+    train_cmd.set_defaults(handler=_cmd_train)
+    report_cmd = sub.add_parser(
+        "train-report",
+        parents=[common],
+        help="choose the variant on validation data, then write the Phase 4 report [Phase 4]",
+    )
+    report_cmd.add_argument(
+        "--run",
+        dest="runs",
+        action="append",
+        default=[],
+        metavar="CONFIG",
+        help="config of one training run (repeatable; default: the four runs of Task 4.4)",
+    )
+    report_cmd.add_argument(
+        "--report",
+        default="reports/phase4_fp32.md",
+        metavar="PATH",
+        help="where to write the Phase 4 report (default: reports/phase4_fp32.md)",
+    )
+    report_cmd.set_defaults(handler=_cmd_train_report)
 
     for name, (phase, text) in STUBS.items():
         stub_cmd = sub.add_parser(name, parents=[common], help=f"{text} [Phase {phase}]")

@@ -1,0 +1,12 @@
+# v1 with eight channels on the external drive SU700 (decisions D2 and D47). The 8-channel
+# raw and filtered caches, window tables and folds live under ch8/ on the drive; results
+# under results/ch8 (from ch8.yaml). Build them once, then train:
+#   uv run seizure build-data --config configs/experiments/external_ch8.yaml --report results/ch8/phase1_data.md
+#   uv run seizure filter-golden --config configs/experiments/external_ch8.yaml --report results/ch8/phase3_filter.md
+#   make train CONFIG=configs/experiments/external_ch8.yaml
+extends: ch8.yaml
+paths:
+  raw_chbmit: /Volumes/SU700/seizure-fpga-data/raw/chbmit
+  raw_siena: /Volumes/SU700/seizure-fpga-data/raw/siena
+  interim: /Volumes/SU700/seizure-fpga-data/ch8/interim
+  processed: /Volumes/SU700/seizure-fpga-data/ch8/processed

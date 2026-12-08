@@ -1,0 +1,8 @@
+# Variant v0 on the data of the external drive SU700 (decisions D2 and D47).
+#   make train CONFIG=configs/experiments/external_v0.yaml
+extends: model_v0.yaml
+paths:
+  raw_chbmit: /Volumes/SU700/seizure-fpga-data/raw/chbmit
+  raw_siena: /Volumes/SU700/seizure-fpga-data/raw/siena
+  interim: /Volumes/SU700/seizure-fpga-data/interim
+  processed: /Volumes/SU700/seizure-fpga-data/processed

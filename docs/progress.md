@@ -104,3 +104,21 @@ Gate checks:
 - [x] All Phase 3 tests pass and the SNR target is met
 - [x] The filtered cache exists for every included case
 - [x] `make test` passes
+
+## Phase 4: Floating-point CNN training
+
+Gate: `make train` runs every fold; `reports/phase4_fp32.md` exists; the decision entry with the variant choice precedes the test tables in git history; all tests pass.
+
+- [x] 4.1 Dataset (`train/dataset.py`): `WindowDataset(case, fold, split, cfg, augment=False)` reads the `y16` memory maps, applies the fold's `input_shift` and returns `(x8` as a float32 tensor `[n_ch, 512]`, label), the values left as integers in [-128, 127]; training-only augmentation scales `y16` by a factor from `amplitude_scale` before the shift and saturation, and jitters window starts by up to `time_shift_samples` inside the label's allowed span; unsettled and label -1 windows are skipped (D46)
+- [x] 4.2 Model (`models/cnn.py`): `SeizureNet1D(variant, n_ch)`, blocks of `Conv1d(bias=True, padding=dil*(k-1)//2)` → `BatchNorm1d` → `ReLU` → `MaxPool1d(pool)` when pool > 1, then global average pooling and `Linear(32, 2)`; `forward` returns logits [B, 2] and `score(x) = z1 - z0`; tests that every intermediate shape matches N9 for v0, v1 and v2 with 4 and 8 channels, and that the parameter counts match N9 exactly (convolution and linear parameters; open question O5, decision D44)
+- [x] 4.3 Training loop (`train/train_fp32.py`), per included patient × fold × variant: AdamW with the config's lr and weight decay, batch 256, cross-entropy, a `WeightedRandomSampler` balancing the classes (an epoch draws as many windows as the training set holds, D45); up to `epochs_fp32` epochs with early stopping on validation window AUC (patience 10), keeping the best checkpoint; then the threshold with `choose_threshold` (Phase 2) on the validation stream, and alarms and event scoring on the test-block stream; outputs `results/fp32/<variant>/<case>/fold_<i>/{model.pt, metrics.json, scores.npz}`; Python, NumPy and torch seeded from `seed`, with `torch.use_deterministic_algorithms(True)` on CPU (D47)
+- [ ] 4.4 Variant selection: train v0, v1 and v2 with 4 channels and v1 with 8 channels; choose by mean validation window AUC across patients and folds, never by test results (R2); write the choice and its numbers into `docs/decisions.md` before the test-result tables are generated; report test results for every variant, with the pre-registered choice marked (rule fixed in D48)
+- [ ] 4.5 Report `reports/phase4_fp32.md`: a per-patient event-metric table for the chosen variant next to the Phase 2 baseline, the variant ablation table, and training-curve figures for three representative patients
+- [x] Tests: shape and parameter-count tests; an over-fit test (on 64 windows, loss below 0.05 within 300 steps); a determinism test (re-running one fold on CPU reproduces its scores bit for bit)
+
+Gate checks:
+
+- [ ] `make train` runs every fold: v0, v1 and v2 with 4 channels, and v1 with 8 channels
+- [ ] `reports/phase4_fp32.md` exists
+- [ ] The decision entry with the variant choice precedes the test tables in git history
+- [ ] `make test` passes

@@ -27,7 +27,8 @@ SPEC_SUBCOMMANDS = {
 }
 
 
-BUILT = {"download", "build-data", "baseline", "filter-golden"}  # Phases 1 to 3
+BUILT = {"download", "build-data", "baseline", "filter-golden", "train"}  # Phases 1 to 4
+EXTRA = {"config", "train-report"}  # commands SPEC.md does not list
 
 
 def test_stub_list_is_the_spec_list_minus_built_commands() -> None:
@@ -38,7 +39,7 @@ def test_every_spec_command_is_reachable() -> None:
     from seizure.cli import build_parser
 
     sub = next(a for a in build_parser()._actions if isinstance(a, argparse._SubParsersAction))
-    assert set(sub.choices) == SPEC_SUBCOMMANDS | {"config"}
+    assert set(sub.choices) == SPEC_SUBCOMMANDS | EXTRA
 
 
 def test_config_command_prints_resolved_config_and_hash(
@@ -93,14 +94,14 @@ def test_default_config_path_is_relative_to_repo_root(
 
 def test_module_entry_point(repo_root: Path) -> None:
     result = subprocess.run(
-        [sys.executable, "-m", "seizure.cli", "train"],
+        [sys.executable, "-m", "seizure.cli", "quant"],
         cwd=repo_root,
         capture_output=True,
         text=True,
         check=False,
     )
     assert result.returncode == EXIT_NOT_IMPLEMENTED
-    assert "Phase 4" in result.stderr
+    assert "Phase 5" in result.stderr
 
 
 @pytest.mark.parametrize(

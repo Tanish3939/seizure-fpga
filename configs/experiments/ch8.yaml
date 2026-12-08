@@ -1,5 +1,11 @@
 # v1 with eight bipolar channels (SPEC.md, Phase 0 task 4 and Task 4.4).
 # Use with: --config configs/experiments/ch8.yaml
+# The 8-channel caches, window tables, folds and results live apart from the 4-channel
+# ones, so building them never overwrites the default run's data (decision D47).
 extends: ../default.yaml
+paths:
+  interim: data/interim_ch8
+  processed: data/processed_ch8
+  results: results/ch8
 data:
   channels: [FP1-F7, F7-T7, T7-P7, P7-O1, FP2-F8, F8-T8, T8-P8, P8-O2]

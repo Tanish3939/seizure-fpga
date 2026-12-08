@@ -23,7 +23,16 @@ from seizure.config import (
     load_config,
 )
 
-EXPERIMENTS = ("model_v0.yaml", "model_v2.yaml", "ch8.yaml", "sop15.yaml", "external_data.yaml")
+EXPERIMENTS = (
+    "model_v0.yaml",
+    "model_v2.yaml",
+    "ch8.yaml",
+    "sop15.yaml",
+    "external_data.yaml",
+    "external_v0.yaml",
+    "external_v2.yaml",
+    "external_ch8.yaml",
+)
 
 #: Keys that later phases of the spec add to default.yaml (Task 1.7 adds
 #: splits.boundary_buffer_min; Phase 6 adds personalize keys). Each phase adds its
@@ -205,17 +214,18 @@ def test_experiments_change_only_their_keys(
         for key in base[section]
         if base[section][key] != exp[section][key]
     }
+    external = {"paths.raw_chbmit", "paths.raw_siena", "paths.interim", "paths.processed"}
+    ch8_paths = {"paths.interim", "paths.processed", "paths.results"}
     expected = {
         "model_v0.yaml": {"model.variant", "model.layers"},
         "model_v2.yaml": {"model.variant", "model.layers"},
-        "ch8.yaml": {"data.channels"},
+        # 8 channels keep their own data tree and results (D47).
+        "ch8.yaml": {"data.channels", *ch8_paths},
         "sop15.yaml": {"labels.sop_min"},
-        "external_data.yaml": {
-            "paths.raw_chbmit",
-            "paths.raw_siena",
-            "paths.interim",
-            "paths.processed",
-        },
+        "external_data.yaml": external,
+        "external_v0.yaml": {"model.variant", "model.layers", *external},
+        "external_v2.yaml": {"model.variant", "model.layers", *external},
+        "external_ch8.yaml": {"data.channels", *external, *ch8_paths},
     }[name]
     assert changed == expected
     assert base["seed"] == exp["seed"]

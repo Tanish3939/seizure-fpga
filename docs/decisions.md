@@ -403,6 +403,55 @@ On 2026-12-07 the user chose how training and evaluation skip unsettled windows.
 - **Figure.** It has two panels on a log-frequency axis: gain from 0.1 to 128 Hz for both designs, and fixed minus float across the passband. Gains below −80 dB are drawn at the axis floor.
 - **State bound.** The report gives D37's bound from the l1 norms of the state impulse responses, computed in float64 with the quantised coefficients: 2^32.32, at the output of section 3.
 
+## 2026-12-08
+
+### D44. Parameter counts: convolution and linear layers (O5)
+
+On 2026-12-08 the user settled O5. The Task 4.2 test counts the weights and biases of the three Conv1d layers and the Linear layer. That is N9's count and also the folded network's (N8): 6,226 for v0, 8,274 for v1 and 7,762 for v2 on 4 channels, and 8,722 for v1 on 8 channels.
+- **BatchNorm.** The FP32 network's BatchNorm adds a scale and a shift per channel, 160 in all (2 × (16 + 32 + 32)). Its running statistics are buffers, not parameters. `batchnorm_parameters` counts the 160, and the results files and the report give them separately.
+- **Other N9 columns.** `arch_stats` computes the weight bytes, MACs per window and receptive field with N9's formulas. The tests compare them with N9's table and with the network built from the same layers.
+
+### D45. Optimisation details (Task 4.3)
+
+- **Epoch size.** On 2026-12-08 the user chose the epoch size: each epoch draws, with replacement, as many windows as the fold's training set holds. The sampler weighs each window by the inverse of its class's count, so both classes are drawn equally often on average. A preictal window is drawn several times per epoch; most interictal windows are drawn once or not at all.
+- **Optimiser.** `torch.optim.AdamW` over every parameter, biases and BatchNorm included, with `train.lr` (1e-3), `train.weight_decay` (1e-4), PyTorch's default betas and eps, and no learning-rate schedule. The loss is plain cross-entropy over the two logits; the sampler does the balancing.
+- **Batches.** 256 windows. If an epoch's last batch would hold a single window, that window is left out, because BatchNorm needs two in training mode.
+- **Early stopping.** After each epoch the network scores the fold's validation windows in eval mode, without augmentation, and the window AUC is computed with preictal as positive. An epoch counts as better only if its AUC is strictly higher, so a tie keeps the earlier epoch. Training stops after `train.early_stop_patience` (10) epochs without a better one, or after `train.epochs_fp32` (60), and the best epoch's weights are restored. Each fold's history of training loss, validation loss and validation AUC is saved for the report's curves.
+- **Initialisation.** PyTorch's default, drawn from the fold's torch seed (D47).
+
+### D46. Datasets and augmentation (Task 4.1)
+
+- **Splits.** `train` and `val` are the fold's training and validation rows of the training-window table (1 s hop; validation per D26). `test` is the test block's rows of the evaluation stream (2 s hop). Each split keeps only labelled, settled windows (D38). The Phase 2 harness scores its own stream rows (validation stream, training-fold stream for the fallback, test stream) from the same cache, without augmentation.
+- **Inputs.** x8 = sat(rshift_round(y16, input_shift), 8) from the filtered cache (Task 3.4), with the fold's shift from `results/filter/results.json` (D42), as float32. Nothing else is scaled.
+- **Cache check.** A case's cache is refused if its manifest lists other filter coefficients than the config's (R9), or if its timeline holds other channels than `data.channels`.
+- **Amplitude.** One factor per window, uniform on `train.augment.amplitude_scale` ([0.8, 1.2]). It multiplies y16, the result is rounded half up and saturated to int16, and then N4 applies. The augmented windows therefore saturate as the board would.
+- **Time shift.** A window's start moves by a whole number of samples drawn uniformly from [lo, hi], at most `train.augment.time_shift_samples` (64) either way. It may move later only when the next row of the training table is also one of the fold's training windows, in the same segment, one hop (256 samples) later, with the same label and seizure. Moving earlier needs the same of the previous row. A moved window then lies inside two neighbouring training windows: inside the label's allowed span, the recording and the settled part. It covers only samples that training windows already cover (R1). A window at either end of a run moves only inward, and a lone window does not move. A shift larger than the hop is refused.
+- **Draw order.** For each batch the shifts are drawn first, then the factors, from the fold's augmentation generator. Validation and test windows are never augmented.
+
+### D47. Runs, outputs and resuming (Task 4.3)
+
+- **Four runs.** One `make train` per run: v1 on 4 channels (`configs/experiments/external_data.yaml`), v0 (`external_v0.yaml`), v2 (`external_v2.yaml`) and v1 on 8 channels (`external_ch8.yaml`). Configs cannot be stacked, so each run has its own file. The external files only point the data paths at the SU700 drive; `model_v0.yaml`, `model_v2.yaml` and `ch8.yaml` define the variants.
+- **Eight channels.** `ch8.yaml` now has its own data tree (`data/interim_ch8` and `data/processed_ch8`; `ch8/interim` and `ch8/processed` on the SU700 drive) and its own results folder, `results/ch8`. Building it leaves the 4-channel caches and the Phase 1–3 results alone. `seizure build-data` and `seizure filter-golden` build it like the 4-channel tree, including each fold's input shift (D42, pooled over the 8 channels). Every usable file of the 16 included cases holds all 8 channels, so the cases, windows and folds should be the same; this is checked after building.
+- **Outputs.** Each trained fold writes `<results>/fp32/<variant>/<case>/fold_<i>/`, where i is its test block:
+  - `model.pt`: the weights and the fold's metadata;
+  - `metrics.json`: provenance, seeds, class counts, the training history and the evaluations;
+  - `scores.npz`: the scored stream rows and the validation scores.
+
+  `<results>/fp32/<variant>/results.json` collects the run. As for every result, only the JSON files are committed.
+- **Chronological fold.** It has the same training, validation and stream rows, test block and input shift as the patient's last LOSO fold. One model is trained for both and evaluated under each name, and the results list the chronological fold as `trained_as` that LOSO fold. A fold that cannot train is skipped and listed (D28).
+- **Seeds.** Each fold's seeds come from NumPy's `SeedSequence([seed, 4, crc32(case), crc32(fold)])`, spawned into four: Python's and NumPy's global generators, torch (initial weights), augmentation and the sampler. They do not depend on the variant. Every run therefore draws the same windows, shifts and factors in the same order, so the four runs are paired.
+- **Determinism.** Training runs on the CPU with one thread and `torch.use_deterministic_algorithms(True)`; both settings are restored after each fold. Tests check that a re-run reproduces a fold's scores bit for bit, and that two workers give the same results as one.
+- **Parallel folds.** `--jobs N` (`make train JOBS=N`) trains N folds at once in worker processes, largest training sets first.
+- **Resuming.** A re-run reuses a fold when its `metrics.json` carries the same config hash and git commit, and its `model.pt` and `scores.npz` exist. It re-evaluates the saved scores. A tree with uncommitted changes gives a commit ending in `-dirty`. So the code is committed before training starts, and tracked files are not edited while a run is going.
+- **Layout and CLI.** The modules are `models/cnn.py`, `train/dataset.py`, `train/train_fp32.py` and `train/fp32_report.py`, with tests in `tests/models/` and `tests/train/`. `seizure train` takes `--cases` and `--jobs`. `seizure train-report`, which the spec does not name, writes the Phase 4 report from the runs given with `--run` (D48). `make train` and `make train-report` pass `JOBS` and `TRAIN_RUNS` on. The report's figure is `reports/figures/phase4_training_curves.png`.
+
+### D48. Variant choice, fixed before any training (Task 4.4)
+
+- **Rule.** The chosen run has the highest mean validation window AUC over all trained folds of all included patients, each fold at its kept epoch. Each trained model counts once, so the chronological fold, which reuses the last LOSO fold's model, is not counted twice. Patients with more seizures have more folds and weigh more. A tie (equal means) goes to fewer parameters (D44), then to fewer channels. Per-patient means are reported but do not enter the rule.
+- **Comparability.** `train-report` refuses runs that trained different folds or come from different git commits.
+- **Recording the choice.** `seizure train-report` (`make train-report`) reads only the runs' validation sections. It writes `results/fp32/selection.json` with a SHA-256 over the rule, each run's numbers and the choice, then stops with status 4 and prints the decision entry to add. It writes the report and its test tables only once `docs/decisions.md` at HEAD quotes the first 16 hex digits of that hash. The report names the oldest commit whose diff contains the hash (`git log -S`), so git history shows the choice before the test tables. That entry will be D49.
+- **Training curves (Task 4.5).** The three representative patients of the chosen run are those with the highest, the median (the ⌈n/2⌉-th highest) and the lowest mean validation AUC over their folds. For each, the plotted fold is the one whose validation AUC is the patient's median in the same sense. Ties go to the earlier name. Like the choice, this uses validation numbers only.
+
 ## Open questions
 
 I found these while transcribing the spec. CLAUDE.md says not to change contracts silently, so nothing here has been changed. Each one is to be raised when its phase starts.
@@ -410,7 +459,6 @@ I found these while transcribing the spec. CLAUDE.md says not to change contract
 | # | Phase | Question |
 |---|---|---|
 | O1 | 7–8 | Which Linux x86-64 machine runs Vivado and Vitis HLS? (HUMAN) |
-| O5 | 4 | The N9 parameter counts (8,274 for v1) exclude BatchNorm, and the FP32 SeizureNet1D has 160 more BN affine parameters. Proposal: count conv and linear parameters, which equal the folded model's count. |
 | O6 | 5, 7 | The element order inside each DEBUG_LAYERS tensor is not specified (DEBUG_TAP is time-major). Proposal: channel-major `[c][t]`, as stored in the ping-pong buffers. |
 | O7 | 7 | `hw/rtl/cycle_counter.v` is used but `hw/rtl/` is not in the layout. Proposal: add it. |
 | O8 | 8 | Names disagree. H7 and Definition of done say `seizure_accel.bit` / `.hwh` (DoD puts them in `hw/build/`), but Task 8.2 says `hw/build/out/seizure.bit`. The layout names `bd_pynqz2.tcl` and `build.tcl`, but Phase 8 names `build_bd.tcl` and `build_bitstream.tcl`. The DMA length register is 23-bit in H7 but 26-bit in Task 8.1. |
@@ -418,4 +466,4 @@ I found these while transcribing the spec. CLAUDE.md says not to change contract
 | O10 | 9 | Does `make deploy` use rsync over SSH (Toolchain) or scp (Task 9.1)? |
 | O11 | 10 | The benchmark covers "1, 2, 4 and 8" channels, but H1 allows 2, 4, 6 and 8. The C baseline file is `cnn_int8.c` in the layout but `cnn_int.c` in Task 10.1. Task 10.4 says `channels.selected`, but the key is `data.channels`. |
 
-Settled on 2026-12-07: O2, the validation set (D14), and then O12, folds that lack a class, which replaced that rule (D26); O3, the Snyder example's tolerance (D27); O13, folds that cannot train (D28); O4, the filter's state bound (D37).
+Settled on 2026-12-07: O2, the validation set (D14), and then O12, folds that lack a class, which replaced that rule (D26); O3, the Snyder example's tolerance (D27); O13, folds that cannot train (D28); O4, the filter's state bound (D37). Settled on 2026-12-08: O5, the parameter counts (D44).

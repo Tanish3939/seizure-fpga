@@ -4,7 +4,8 @@
 #
 #   make setup                       # once per clone
 #   make test                        # host tests, in parallel
-#   make train CONFIG=configs/experiments/ch8.yaml SET="train.epochs_fp32=5"
+#   make train CONFIG=configs/experiments/ch8.yaml SET="train.epochs_fp32=5" JOBS=8
+#   make train-report TRAIN_RUNS="configs/experiments/model_v0.yaml configs/default.yaml"
 
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
@@ -13,13 +14,17 @@ UV     ?= uv
 CONFIG ?= configs/default.yaml
 SET    ?=
 BOARD  ?=
+JOBS   ?=
+TRAIN_RUNS ?=
 
 RUN      := $(UV) run --locked
 SEIZURE  := $(RUN) seizure
 CFG_ARGS  = --config $(CONFIG) $(foreach s,$(SET),--set $(s))
+JOBS_ARGS = $(if $(JOBS),--jobs $(JOBS))
 NOT_YET   = @echo "make $@: not implemented yet; Phase $(1) builds it (see SPEC.md)." >&2; exit 3
 
-.PHONY: help setup test lint data baseline filter-golden train quant vectors personalize \
+.PHONY: help setup test lint data baseline filter-golden train train-report quant vectors \
+        personalize \
         hls-csim hls-cosim ip hls-ip bitstream deploy report
 
 help: ## List targets and the phase that builds each one
@@ -48,7 +53,10 @@ filter-golden: ## [Phase 3] Build filter coefficients and the filtered int16 cac
 	$(SEIZURE) filter-golden $(CFG_ARGS)
 
 train: ## [Phase 4] Train FP32 CNNs per patient with leave-one-seizure-out
-	$(SEIZURE) train $(CFG_ARGS)
+	$(SEIZURE) train $(CFG_ARGS) $(JOBS_ARGS)
+
+train-report: ## [Phase 4] Choose the variant on validation data, then write the Phase 4 report
+	$(SEIZURE) train-report $(CFG_ARGS) $(foreach r,$(TRAIN_RUNS),--run $(r))
 
 quant: ## [Phase 5] Run QAT, export INT8 profiles, write the quantisation report
 	$(SEIZURE) quant $(CFG_ARGS)
