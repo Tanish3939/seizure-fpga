@@ -16,12 +16,14 @@ Windows and blocks
     straddle a cut belong to no block (``block_id = -1``) and are never used in a fold.
 
 Folds
-    LOSO fold i tests on block i, all of it, as an evaluation stream. Its training fold
-    is the labelled windows of every other block, less those within
+    LOSO fold i tests on block i, all of its settled windows, as an evaluation stream.
+    Its training fold is the settled labelled windows of every other block, less those
+    within
     ``splits.boundary_buffer_min`` of a test-block edge and any that are preictal for
     the test seizure (they lie outside its block only when the leading gap is shorter
     than SPH + SOP). The chronological fold tests on the last block, so it coincides
-    with the last LOSO fold.
+    with the last LOSO fold. Unsettled windows, in the filter's first ``settle_s`` after
+    a segment start, are in no fold at all (Task 3.4, decision D38).
 
 Validation tails
     Validation is the last ``splits.val_tail_fraction`` (by time) of each class in the
@@ -246,7 +248,7 @@ def _make_fold(
         train_rows=_ranges(train_mask),
         val_rows=_ranges(val_mask),
         val_stream_rows=_ranges(stream_mask),
-        test_stream_rows=_ranges(eval_stream["block_id"] == test),
+        test_stream_rows=_ranges((eval_stream["block_id"] == test) & eval_stream["settled"]),
     )
 
 
@@ -305,7 +307,8 @@ def check_fold(
     validation rows are disjoint and share no sample, that validation is the later part
     of each class (its preictal windows follow the training ones; its interictal windows
     start at or after the cut, the training ones before it), and that the test stream
-    lies inside the test block. Sample ``k`` of segment ``j`` is at time
+    is every settled window of the test block. Raises :class:`SplitError` if any row is
+    unsettled (Task 3.4). Sample ``k`` of segment ``j`` is at time
     ``segment_starts[j] + k / fs``; the test block holds every sample whose time falls in
     ``[start_s, end_s)``.
     """
@@ -347,9 +350,23 @@ def check_fold(
         if np.any(_shares_samples(picked, training, window_samples)):
             raise LeakageError(f"{fold.name}: {role} windows share samples with training windows")
     _check_validation_tail(fold, training, validation, stream)
-    test_rows = eval_stream[rows_from_ranges(fold.test_stream_rows)]
+    test_idx = rows_from_ranges(fold.test_stream_rows)
+    test_rows = eval_stream[test_idx]
     if not np.all(test_rows["block_id"] == test.id):
         raise LeakageError(f"{fold.name}: test stream rows outside block {test.id}")
+    expected = np.flatnonzero((eval_stream["block_id"] == test.id) & eval_stream["settled"])
+    if not np.array_equal(test_idx, expected):
+        raise SplitError(
+            f"{fold.name}: the test stream is not every settled window of block {test.id}"
+        )
+    for role, table, rows in (
+        ("training", train_windows, train_idx),
+        ("validation", train_windows, val_idx),
+        ("validation stream", eval_stream, stream_idx),
+        ("test stream", eval_stream, test_idx),
+    ):
+        if not np.all(table["settled"][rows]):
+            raise SplitError(f"{fold.name}: {role} rows include unsettled windows (Task 3.4)")
     if np.any(test_rows["t_start"] < test.start_s) or np.any(test_rows["t_end"] > test.end_s):
         raise LeakageError(f"{fold.name}: test stream extends beyond block {test.id}")
 
@@ -452,9 +469,10 @@ def load_folds(path: Path) -> tuple[list[Block], list[Fold], dict]:
 
 
 def _select(table: np.ndarray, allowed: Sequence[int], test: Block, buffer_s: float) -> np.ndarray:
-    """Windows of the ``allowed`` blocks outside the buffer around ``test``, less any that
-    are preictal for the test seizure."""
+    """Settled windows of the ``allowed`` blocks outside the buffer around ``test``, less
+    any that are preictal for the test seizure."""
     in_blocks = np.isin(table["block_id"], np.asarray(allowed, dtype=np.int32))
+    in_blocks &= table["settled"]  # Task 3.4: unsettled windows leave every fold (D38)
     near_test = (table["t_end"] > test.start_s - buffer_s) & (
         table["t_start"] < test.end_s + buffer_s
     )

@@ -333,6 +333,74 @@ On 2026-12-07 the user read `reports/phase2_baseline.md` and confirmed the evalu
 
 Models may now be trained against this harness (Phase 4).
 
+### D37. Filter state bound: 2^37 (O4)
+
+On 2026-12-07 the user settled O4. The golden filter checks that every state (`y`, `s1` and `s2` of every section) stays below 2^37 in magnitude, one bit tighter than N3's 2^38.
+- **Why.** With states up to 2^38, `b1·x − a1·y` can reach 1.99 × 2^63 and overflow int64. Below 2^37 every sum stays under 2^63 for any 26-bit coefficients.
+- **Effect.** None on real or test data. For any int16 input, the configured filters (60 Hz or 50 Hz notch) reach states of at most 2^32.3 and sums of at most 2^56.5. These figures come from the l1 norms of the state impulse responses and match an exact integer run on the worst-case input. The hardware keeps its 40-bit saturating states and 72-bit products.
+- **Saturation.** N3's 40-bit saturation is still spelled out in `filter_ref`. No int16 input can reach it, so its tests start from large states.
+- **Coefficient range.** Section 3's `b1` quantises to exactly −2^25, the most negative 26-bit value. The 26-bit check passes with no room to spare, as O4 noted.
+
+### D38. Unsettled windows are treated like a recording gap (Task 3.4)
+
+On 2026-12-07 the user chose how training and evaluation skip unsettled windows. This changes the protocol confirmed in D36, which did not yet have the rule.
+- **Flag.** Both window tables gain a `settled` field. It is false when the window starts less than `filter.settle_s` (30 s) after its segment's start: the first 15 evaluation windows and the first 30 training windows of every file.
+- **Folds.** Unsettled windows leave every fold's training, validation, validation-stream and test-stream rows, and the training-fold stream of the Task 2.1 fallback. They are not trained on, get no score, raise no alarm and count as neither test time nor interictal time, as if each recording started 30 s later. Smoothing restarts at the first settled window, as it does after any jump in the stream's rows.
+- **Size.** The rule removes 0.5% of windows: 6,975 of the 1,373,749 evaluation windows of the 16 included cases.
+- **Inclusion.** Patient inclusion (Task 1.6) still counts every labelled window, settled or not. No case sits near a threshold: the smallest included case has 4.7 interictal hours and the largest excluded one 1.6, so the rule changes no inclusion.
+- **Re-runs.** `make data` rebuilds the window tables and folds, and `make baseline` re-runs Phase 2 on them, so that Phase 4 is compared with the baseline on the same windows.
+- **Outcome.** `make data` includes the same 16 cases and passes the leakage check on all 96 folds. The baseline barely moves:
+  - LOSO: none above chance, median sensitivity 0.29 and median FPR/h 0.88, as before; median time in warning 39.1% (was 39.4%). Predicted seizures change in four patients (chb01 5 → 3 of 7, chb05 3 → 2, chb13 0 → 1, chb14 3 → 2), as thresholds and smoothing shift a little.
+  - Chronological: the median sensitivity falls from 1.00 to 0.00, because chb01's last seizure is no longer predicted: 7 of 15 patients predict their last seizure, against 8. With one seizure per patient, this median flips on a single seizure.
+  - One more fold, chb14 loso_04 (0.99 validation interictal hours), takes the Task 2.1 fallback: 11 folds instead of 10.
+  - The random-score check still passes: 0.9% (LOSO) and 0.6% (chronological) of trials called above chance.
+
+### D39. Layout and CLI additions for Phase 3
+
+- **Modules.** `src/seizure/data/filtered.py` drives `seizure filter-golden` (coefficient files, SNR check, cache, input shifts, results and report). `src/seizure/data/filter_report.py` holds the SNR check, the frequency responses, the state bound and the report text. The golden modules hold only what the board can run (D40).
+- **Outputs beyond the spec's.**
+  - `results/filter/results.json`, committed like the baseline's;
+  - `reports/figures/phase3_filter_response.png`, the report's figure;
+  - `<interim>/<case>/filt/manifest.json` beside each case's cache, with the coefficients, the format, the files and provenance.
+- **Tests.** `tests/golden/` for the golden modules, and `tests/data/test_filter_report.py` and `tests/data/test_filtered.py`. The synthetic dataset fixture moved from `tests/train/conftest.py` to `tests/conftest.py`, so the data tests share it.
+- **CLI.** `filter-golden` takes `--cases`, `--jobs` and `--report`, like `baseline`. It exits with status 1 if a case fails or the SNR is below 80 dB.
+
+### D40. Filter design and golden filter details (Tasks 3.1 and 3.2)
+
+- **No SciPy in the golden package.** The board runs the golden filter and has no SciPy (R11, O9). `design_sos` therefore ports SciPy 1.17.1's `iirnotch` and `butter(..., 'bandpass', output='sos')` to NumPy: the analogue prototype, prewarping, the low-pass to band-pass transform, the bilinear transform, and `zpk2sos` with SciPy's "nearest" pairing. Tests compare it with SciPy bit for bit: the configured design with either notch, notches at four frequencies and three Q values, and band-passes of order 2, 4 and 6 over six bands. Only even orders are built, and N3 needs order 2.
+- **Errors.** `quantize_sos` raises `ValueError` when a coefficient falls outside 26 bits, so the check survives `python -O`. For the same reason the state check raises `StateRangeError`, a subclass of `AssertionError` that names the channel and sample.
+- **Format.** `FilterFormat.from_config` takes the coefficient and state fraction bits and the state width from `cfg.filter`. The state bound is derived from the coefficient format, 2^(61 − coef_frac_bits), which is 2^37 for Q2.24 (D37).
+- **Speed.** numba compiles the kernel on first use and caches it. `backend=` picks numba or NumPy. The NumPy fallback loops over samples, vectorised across channels. Both are tested equal to `filter_ref`. With numba, an hour of 4-channel signal filters in about 30 ms.
+- **Files.** Each coefficient JSON holds a version, the layout, the fraction bits, the integer coefficients, the float design and its parameters, and provenance. `load_coeffs` checks the version, the shape and the 26-bit range.
+
+### D41. SNR check details (Task 3.3)
+
+- **Comparison.** The integer output is compared at the state scale (y / 2^16, in counts), before N4 rounds it to int16. The reference is `scipy.signal.sosfilt` with the unquantised float64 design. The error therefore holds coefficient quantisation and the rounding inside the filter; it leaves out N4's final half-count rounding, which belongs to the output format rather than the filter.
+- **Signal.** The spec gives no amplitudes, so I used typical scalp EEG amplitudes, in counts at about 0.39 µV per count, with random phases from the config seed:
+  - 1/f noise (white noise shaped to power ∝ 1/f), 80 counts RMS (about 31 µV);
+  - a 10 Hz sine of 50 counts (20 µV);
+  - drift at 0.02 Hz of 500 counts (195 µV);
+  - mains hum of 250 counts (98 µV) at the notch frequency.
+- **Result.** 83.1 dB, near the spec's "about 84 dB". The rounding noise has a fixed size, so the SNR depends on the signal's amplitude: at a quarter of these amplitudes it is about 74 dB.
+- **50 Hz.** The 50 Hz set is checked the same way, with 50 Hz hum, and reported (83.1 dB). Only the configured notch's result decides the gate.
+
+### D42. Cache and input shift details (Tasks 3.4 and 3.5)
+
+- **Cache.** Each usable file is one segment. The filter resets at its start and runs over all of it, in chunks of 2^20 samples with the state carried over; a test checks that this equals one call. Files without every configured channel have no raw cache (Phase 1), so they have no filtered cache either. The `.npy` files are written atomically, and the whole cache is rebuilt on every run (under a minute for the 16 cases).
+- **Samples for the shift.** A fold's shift is chosen on the y16 samples that its training windows cover: each sample once, even where the 1 s-hop windows overlap, with all channels pooled. Validation windows are left out (R2). Training windows are all settled (D38).
+- **Percentile.** NumPy's default definition, linear interpolation between order statistics, computed exactly from a histogram of the int16 values.
+- **Rule.** I kept the rule as written: the smallest s with p99.9 / 2^s ≤ 127. With N4's round-half-up shift, values up to 127.5 · 2^s would still fit, so the rule is slightly conservative.
+- **Storage.** Phase 4's fold results do not exist yet, so each fold's shift is stored in `results/filter/results.json` under its case and fold name, and Phase 4 copies it into each fold's own results. A number in `quant.input_shift` replaces the choice for every fold.
+- **Saturation.** The report gives the share of samples whose x8 saturates at the fold's shift, on its training samples and on its test block's settled windows. The test share is descriptive only.
+- **Patient percentiles.** The report's per-patient |y16| percentiles pool every settled sample of every file: every sample from `settle_s` on, whether or not a window covers it.
+
+### D43. Frequency response and state bound in the report
+
+- **"Fixed" response.** This is the exact response of the quantised coefficients (each integer ÷ 2^24), from `sosfreqz`. The largest passband difference is taken over 4,000 log-spaced points from 0.5 to 40 Hz (+0.50 mdB, at 0.78 Hz).
+- **Measured gain.** To show that the integer arithmetic does not change the response, the report also drives the integer filter with sines at nine frequencies. The measured gain matches the quantised response to within 2 × 10^-8.
+- **Figure.** It has two panels on a log-frequency axis: gain from 0.1 to 128 Hz for both designs, and fixed minus float across the passband. Gains below −80 dB are drawn at the axis floor.
+- **State bound.** The report gives D37's bound from the l1 norms of the state impulse responses, computed in float64 with the quantised coefficients: 2^32.32, at the output of section 3.
+
 ## Open questions
 
 I found these while transcribing the spec. CLAUDE.md says not to change contracts silently, so nothing here has been changed. Each one is to be raised when its phase starts.
@@ -340,7 +408,6 @@ I found these while transcribing the spec. CLAUDE.md says not to change contract
 | # | Phase | Question |
 |---|---|---|
 | O1 | 7–8 | Which Linux x86-64 machine runs Vivado and Vitis HLS? (HUMAN) |
-| O4 | 3 | N3 int64 margin. With \|state\| < 2^38 each product fits int64, but b1·x − a1·y can reach 1.99 × 2^63 with the default coefficients. Asserting \|state\| < 2^37 closes the gap; real states are near 2^33. Separately, section 3's b1 is exactly −2.0 = −2^25, the most negative 26-bit value: it fits, with no room to spare. |
 | O5 | 4 | The N9 parameter counts (8,274 for v1) exclude BatchNorm, and the FP32 SeizureNet1D has 160 more BN affine parameters. Proposal: count conv and linear parameters, which equal the folded model's count. |
 | O6 | 5, 7 | The element order inside each DEBUG_LAYERS tensor is not specified (DEBUG_TAP is time-major). Proposal: channel-major `[c][t]`, as stored in the ping-pong buffers. |
 | O7 | 7 | `hw/rtl/cycle_counter.v` is used but `hw/rtl/` is not in the layout. Proposal: add it. |
@@ -349,4 +416,4 @@ I found these while transcribing the spec. CLAUDE.md says not to change contract
 | O10 | 9 | Does `make deploy` use rsync over SSH (Toolchain) or scp (Task 9.1)? |
 | O11 | 10 | The benchmark covers "1, 2, 4 and 8" channels, but H1 allows 2, 4, 6 and 8. The C baseline file is `cnn_int8.c` in the layout but `cnn_int.c` in Task 10.1. Task 10.4 says `channels.selected`, but the key is `data.channels`. |
 
-Settled on 2026-12-07: O2, the validation set (D14), and then O12, folds that lack a class, which replaced that rule (D26); O3, the Snyder example's tolerance (D27); O13, folds that cannot train (D28).
+Settled on 2026-12-07: O2, the validation set (D14), and then O12, folds that lack a class, which replaced that rule (D26); O3, the Snyder example's tolerance (D27); O13, folds that cannot train (D28); O4, the filter's state bound (D37).

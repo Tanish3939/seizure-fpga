@@ -9,6 +9,7 @@ accident.
     seizure download --cases chb01,chb02                    # partial mirror for development
     seizure build-data --jobs 4                             # timelines, windows, folds, report
     seizure baseline --cases chb01,chb03                    # band-power baseline and report
+    seizure filter-golden --jobs 4                          # filter coefficients and cache
     seizure train --set train.epochs_fp32=5                 # once Phase 4 lands
 """
 
@@ -33,7 +34,6 @@ Handler = Callable[[Config, argparse.Namespace], int]
 
 #: Sub-commands still to be built: name -> (phase that builds it, help text).
 STUBS: dict[str, tuple[int, str]] = {
-    "filter-golden": (3, "build filter coefficients and the filtered int16 cache"),
     "train": (4, "train FP32 CNNs per patient with leave-one-seizure-out"),
     "quant": (5, "run QAT, export INT8 profiles and write the quantisation report"),
     "vectors": (5, "write golden test vectors for HLS and the board"),
@@ -154,6 +154,34 @@ def _cmd_baseline(cfg: Config, args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_filter_golden(cfg: Config, args: argparse.Namespace) -> int:
+    from seizure.data.filtered import FilterError, run_filter_golden
+
+    try:
+        results = run_filter_golden(
+            cfg, _selected_cases(cfg, args), jobs=args.jobs, report_path=Path(args.report)
+        )
+    except FilterError as exc:
+        print(f"seizure filter-golden: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    snr = results["snr"]
+    cases = results["cases"]
+    shifts = sorted({fold["input_shift"] for case in cases.values() for fold in case["folds"]})
+    print(
+        f"{len(cases)} cases filtered into the int16 cache; input shifts {shifts}; "
+        f"SNR {snr['snr_db']:.1f} dB (target {snr['min_db']:g}): "
+        f"{'passed' if snr['passed'] else 'FAILED'}; report: {args.report}"
+    )
+    if not snr["passed"]:
+        print(
+            "seizure filter-golden: the fixed-point filter's SNR against float64 is below "
+            f"{snr['min_db']:g} dB (Task 3.3)",
+            file=sys.stderr,
+        )
+        return EXIT_FAILED
+    return 0
+
+
 def _stub(name: str, phase: int) -> Handler:
     def handler(cfg: Config, args: argparse.Namespace) -> int:
         print(
@@ -237,6 +265,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="where to write the Phase 2 report (default: reports/phase2_baseline.md)",
     )
     baseline_cmd.set_defaults(handler=_cmd_baseline)
+    filter_cmd = sub.add_parser(
+        "filter-golden",
+        parents=[common, jobs],
+        help="build filter coefficients, the filtered int16 cache and input shifts [Phase 3]",
+    )
+    filter_cmd.add_argument(
+        "--report",
+        default="reports/phase3_filter.md",
+        metavar="PATH",
+        help="where to write the Phase 3 report (default: reports/phase3_filter.md)",
+    )
+    filter_cmd.set_defaults(handler=_cmd_filter_golden)
 
     for name, (phase, text) in STUBS.items():
         stub_cmd = sub.add_parser(name, parents=[common], help=f"{text} [Phase {phase}]")

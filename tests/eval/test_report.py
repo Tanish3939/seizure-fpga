@@ -94,6 +94,7 @@ def _results(passed: bool = True) -> dict:
         "generated_utc": "2026-12-07T00:00:00+00:00",
         "protocol": {
             "eval_hop_s": 2.0,
+            "settle_s": 30.0,
             "smooth_windows": 30,
             "threshold_mode": "target_fpr",
             "target_fpr_per_h": 0.15,
@@ -127,6 +128,7 @@ def test_the_report_states_the_protocol_and_the_numbers() -> None:
     assert "`results/baseline/results.json`" in text and "`abababababab`" in text
     for phrase in (
         "averaged over the last 30 windows (60 s)",
+        "first 30 s of a recording file",
         "at least 30 min have passed",
         "at most 0.15",
         "under 1 interictal hour",

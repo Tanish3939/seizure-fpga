@@ -260,6 +260,7 @@ def _assemble(runs: Sequence[CaseRun], cfg: Config, repeats: int) -> dict[str, A
 def _protocol(cfg: Config, repeats: int) -> dict[str, Any]:
     return {
         "eval_hop_s": cfg.data.eval_hop_s,
+        "settle_s": cfg.filter.settle_s,
         "smooth_windows": cfg.alarms.smooth_windows,
         "threshold_mode": cfg.alarms.threshold_mode,
         "target_fpr_per_h": cfg.alarms.target_fpr_per_h,

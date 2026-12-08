@@ -12,14 +12,21 @@ Windows start at whole multiples of the hop from the start of each usable segmen
     evaluated on this stream.
 
 Both tables are NumPy structured arrays in time order with the fields ``seg_idx``,
-``start_sample``, ``t_start``, ``t_end``, ``label``, ``seizure_id`` and ``block_id``
-(``eval_stream`` adds ``segment_break``). ``seg_idx`` indexes ``Timeline.segments``,
-``seizure_id`` indexes ``Timeline.seizures`` (-1 unless preictal) and ``block_id``
-indexes the blocks of :mod:`seizure.data.splits` (-1 outside every block).
+``start_sample``, ``t_start``, ``t_end``, ``label``, ``seizure_id``, ``block_id`` and
+``settled`` (``eval_stream`` adds ``segment_break``). ``seg_idx`` indexes
+``Timeline.segments``, ``seizure_id`` indexes ``Timeline.seizures`` (-1 unless preictal)
+and ``block_id`` indexes the blocks of :mod:`seizure.data.splits` (-1 outside every
+block).
+
+``settled`` (Task 3.4) is false for a window that starts less than ``filter.settle_s``
+after its segment's start, while the filter, reset at every segment start, settles.
+Folds leave unsettled windows out, as if each recording started ``settle_s`` later
+(decision D38).
 """
 
 from __future__ import annotations
 
+import math
 import os
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -50,6 +57,7 @@ _FIELDS = [
     ("label", "i1"),
     ("seizure_id", "<i4"),
     ("block_id", "<i4"),
+    ("settled", "?"),
 ]
 TRAIN_DTYPE = np.dtype(_FIELDS)
 EVAL_DTYPE = np.dtype([*_FIELDS, ("segment_break", "?")])
@@ -61,6 +69,7 @@ class WindowParams:
     window_samples: int
     train_hop_samples: int
     eval_hop_samples: int
+    settle_samples: int = 0  # windows starting earlier in their segment are unsettled
 
     @classmethod
     def from_config(cls, cfg: Config) -> WindowParams:
@@ -69,6 +78,8 @@ class WindowParams:
             window_samples=cfg.data.window_samples,
             train_hop_samples=cfg.data.train_hop_samples,
             eval_hop_samples=cfg.data.eval_hop_samples,
+            # Round first, so that 30 s × 256 Hz is exactly 7680 samples.
+            settle_samples=math.ceil(round(cfg.filter.settle_s * cfg.data.fs, 9)),
         )
 
 
@@ -117,6 +128,7 @@ def build_windows(
             table["label"] = label[keep]
             table["seizure_id"] = seizure_id[keep]
             table["block_id"] = block_id[keep]
+            table["settled"] = starts[keep] >= params.settle_samples
             if keep_unlabelled:
                 table["segment_break"] = starts[keep] == 0
             parts.append(table)
@@ -138,5 +150,16 @@ def save_windows(path: Path, train_windows: np.ndarray, eval_stream: np.ndarray)
 
 
 def load_windows(path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """Both tables of one case, checked against the current fields."""
     with np.load(Path(path), allow_pickle=False) as data:
-        return data["train_windows"], data["eval_stream"]
+        train, stream = data["train_windows"], data["eval_stream"]
+    for name, table, dtype in (
+        ("train_windows", train, TRAIN_DTYPE),
+        ("eval_stream", stream, EVAL_DTYPE),
+    ):
+        if table.dtype != dtype:
+            raise ValueError(
+                f"{path}: {name} has fields {table.dtype.names}, expected {dtype.names}; "
+                "rebuild the window tables with `make data`"
+            )
+    return train, stream

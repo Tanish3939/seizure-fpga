@@ -361,6 +361,11 @@ def write_report(
         "and the latest interictal windows; the validation stream runs from that interictal "
         "cut on. Validation windows that share a sample with a training window are dropped. "
         "The chronological fold equals the last LOSO fold.",
+        f"- Settling: windows that start less than {cfg.filter.settle_s:g} s after their "
+        "file's start are flagged unsettled, while the filter settles after its reset, and "
+        "are left out of every fold, as a recording gap would be (Task 3.4, decision D38). "
+        "The window counts below include them; the per-fold counts do not. Interictal hours "
+        "for inclusion count every labelled window.",
         "",
         "## Cases",
         "",

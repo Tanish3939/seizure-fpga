@@ -81,3 +81,22 @@ Gate checks:
 - [x] The random-score check passes
 - [x] `make test` passes
 - [x] HUMAN: the user reads `reports/phase2_baseline.md` and confirms the evaluation protocol before any model is trained. The user confirmed it on 2026-12-07 (decisions D36).
+
+## Phase 3: Fixed-point filter golden model
+
+Gate: `make filter-golden` generates `reports/phase3_filter.md`; the fixed-point filter tests pass; the SNR target is met; the filtered cache exists for every included case; all tests pass.
+
+- [x] 3.1 Coefficients (`golden/filter_coeffs.py`): `design_sos(cfg)`, a float64 SOS array `[3, 6]` in the N3 order, for 60 Hz and, with `notch_hz=50`, for 50 Hz; `quantize_sos(sos, frac=24)`, an int32 `[3, 5]` array of `(b0, b1, b2, a1, a2)` with the N3 rounding and a 26-bit range check; both sets saved to `data/interim/filter_coeffs_60hz.json` and `_50hz.json` (decisions D40)
+- [x] 3.2 Filter implementations (`golden/filter_fixed.py`): `filter_ref`, pure Python integers one sample at a time with every N3 saturation spelled out; `filter_fast`, a numba `@njit` loop with a pure-NumPy fallback, checking that states stay below 2^37 (decisions D37; N3 says 2^38); `to_y16(y)` and `to_x8(y16, input_shift)` exactly as N4
+- [x] 3.3 Tests: `filter_fast == filter_ref` exactly on 50,000 samples each of random int16, full-scale steps, impulses, DC at ±32767 and a full-scale 60 Hz sine; SNR at least 80 dB against `scipy.signal.sosfilt` in float64 after the first 30 s of 10 minutes of synthetic EEG-like signal (1/f noise, a 10 Hz rhythm, slow drift, strong 60 Hz hum); filtering in 512-sample chunks with the state carried over equals one long call
+- [x] 3.4 Filtered cache: for every included case and segment, reset the filter at the segment start, filter the whole segment and store `y16` as `data/interim/chbNN/filt/<file>.npy` (int16, memory-mapped); a `settled` flag on every window of both window tables, false when the window starts less than `settle_s` after its segment's start; training and evaluation skip unsettled windows, treated like a recording gap (decisions D38)
+- [ ] Re-run `make data` and `make baseline` with unsettled windows skipped, so Phase 4 is compared with the baseline on the same windows (decisions D38)
+- [x] 3.5 Input shift: for each fold, on training windows only (R2), the smallest s in [0, 15] for which the 99.9th percentile of |y16| ÷ 2^s is at most 127, stored in the fold's results (`results/filter/results.json` until Phase 4 writes fold results; decisions D42)
+- [ ] Deliverable: `reports/phase3_filter.md` with the coefficient table and pole radii; float and fixed frequency responses from 0.1 to 128 Hz with the largest passband difference; the SNR test result; per-patient |y16| percentiles, the chosen shifts and the share of samples saturating at int8
+
+Gate checks:
+
+- [ ] `make filter-golden` generates `reports/phase3_filter.md`
+- [ ] All Phase 3 tests pass and the SNR target is met
+- [ ] The filtered cache exists for every included case
+- [ ] `make test` passes

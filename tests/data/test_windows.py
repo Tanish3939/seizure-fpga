@@ -6,9 +6,11 @@ small and every time is exact in binary floating point.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
+import numpy.lib.recfunctions as rfn
 import pytest
 
 from seizure.config import load_config
@@ -88,6 +90,32 @@ def test_window_params_come_from_the_config(cfg) -> None:
     assert p.window_samples == round(cfg.data.window_s * cfg.data.fs)
     assert p.train_hop_samples == round(cfg.data.train_hop_s * cfg.data.fs)
     assert p.eval_hop_samples == round(cfg.data.eval_hop_s * cfg.data.fs)
+    assert p.settle_samples == round(cfg.filter.settle_s * cfg.data.fs) == 7680
+
+
+def test_settled_flags_the_filters_first_seconds_of_every_file(case, label_params, window_params):
+    """Task 3.4: a window is unsettled when it starts less than settle_s after its file's
+    start. At 2 s windows that is the first 15 eval and 30 train windows of a file."""
+    timeline, flags = case
+    settle_s = 30.0
+    params = replace(window_params, settle_samples=round(settle_s * FS))
+    train, stream = build_windows(timeline, flags, label_params, params, [])
+    for table in (train, stream):
+        seg_start = np.array([s.start_s for s in timeline.segments])[table["seg_idx"]]
+        offset = table["t_start"] - seg_start
+        np.testing.assert_array_equal(table["settled"], offset >= settle_s)
+        assert (~table["settled"]).any() and table["settled"].any()
+    per_file = np.bincount(stream["seg_idx"][~stream["settled"]], minlength=4)
+    assert per_file.tolist() == [15, 0, 15, 15]
+    # A window starting exactly settle_s in is settled.
+    exact = stream[(stream["seg_idx"] == 0) & (stream["start_sample"] == round(settle_s * FS))]
+    assert exact["settled"].all() and exact.size == 1
+    # Without settling every window is settled.
+    plain_train, plain_stream = build_windows(timeline, flags, label_params, window_params, [])
+    assert plain_train["settled"].all() and plain_stream["settled"].all()
+    for name in ("train", "stream"):
+        a, b = (train, plain_train) if name == "train" else (stream, plain_stream)
+        np.testing.assert_array_equal(a[["t_start", "label"]], b[["t_start", "label"]])
 
 
 def test_window_starts() -> None:
@@ -214,3 +242,17 @@ def test_window_tables_round_trip(case, label_params, window_params, tmp_path: P
     assert train_back.dtype == TRAIN_DTYPE and stream_back.dtype == EVAL_DTYPE
     np.testing.assert_array_equal(train_back, train)
     np.testing.assert_array_equal(stream_back, stream)
+
+
+def test_tables_without_the_settled_flag_must_be_rebuilt(
+    case, label_params, window_params, tmp_path
+):
+    """Tables written before Task 3.4 lack ``settled``: loading them says to rebuild."""
+    timeline, flags = case
+    train, stream = build_windows(timeline, flags, label_params, window_params, [])
+    old_train = rfn.drop_fields(train, "settled", usemask=False)
+    old_stream = rfn.drop_fields(stream, "settled", usemask=False)
+    path = tmp_path / "windows.npz"
+    np.savez(path, train_windows=old_train, eval_stream=old_stream)
+    with pytest.raises(ValueError, match="make data"):
+        load_windows(path)

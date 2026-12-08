@@ -27,7 +27,7 @@ SPEC_SUBCOMMANDS = {
 }
 
 
-BUILT = {"download", "build-data", "baseline"}  # Phases 1 and 2
+BUILT = {"download", "build-data", "baseline", "filter-golden"}  # Phases 1 to 3
 
 
 def test_stub_list_is_the_spec_list_minus_built_commands() -> None:
@@ -93,14 +93,14 @@ def test_default_config_path_is_relative_to_repo_root(
 
 def test_module_entry_point(repo_root: Path) -> None:
     result = subprocess.run(
-        [sys.executable, "-m", "seizure.cli", "filter-golden"],
+        [sys.executable, "-m", "seizure.cli", "train"],
         cwd=repo_root,
         capture_output=True,
         text=True,
         check=False,
     )
     assert result.returncode == EXIT_NOT_IMPLEMENTED
-    assert "Phase 3" in result.stderr
+    assert "Phase 4" in result.stderr
 
 
 @pytest.mark.parametrize(
@@ -139,4 +139,16 @@ def test_build_data_refuses_siena(
     args = ["build-data", "--config", str(default_config_path), "--report", str(report)]
     assert main([*args, "--set", "data.dataset=siena"]) == EXIT_FAILED
     assert "CHB-MIT only" in capsys.readouterr().err
+    assert not report.exists()
+
+
+def test_filter_golden_needs_built_data(
+    default_config_path: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    report = tmp_path / "r.md"
+    args = ["filter-golden", "--config", str(default_config_path), "--report", str(report)]
+    sets = ["--set", f"paths.processed={tmp_path / 'processed'}"]
+    sets += ["--set", f"paths.interim={tmp_path / 'interim'}"]
+    assert main([*args, *sets]) == EXIT_FAILED
+    assert "make data" in capsys.readouterr().err
     assert not report.exists()

@@ -111,6 +111,10 @@ def _protocol(p: Mapping[str, Any], r: Mapping[str, Any]) -> list[str]:
         f"evaluation stream, windows not overlapping. Scores are averaged over the last "
         f"{p['smooth_windows']} windows ({_num(smooth_s)} s); the average restarts after "
         "every recording gap.",
+        f"- **Settling.** Windows that start in the first {_num(p['settle_s'])} s of a "
+        "recording file, while the filter settles after its reset, are left out of training "
+        "and evaluation, as a recording gap would be: no score, no alarm, and no test or "
+        "interictal time (Task 3.4, decision D38).",
         f"- **Alarms.** An alarm fires at a window's end when the smoothed score is above the "
         f"threshold and at least {_num(refractory_min)} min have passed since the previous "
         "alarm.",
