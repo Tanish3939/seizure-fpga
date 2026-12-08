@@ -7,6 +7,7 @@ Each phase's task list is copied here when the phase starts and ticked as work l
 | Phase | Date | Git hash | Command | Result |
 |---|---|---|---|---|
 | 0 | 2026-12-07 | `b3e8704` | `make setup && make test` on a fresh `git clone` (macOS arm64) | Passed: 280 tests, exit 0. CI not run yet: the repository has no GitHub remote (HUMAN). |
+| 1 | 2026-12-07 | `5bf67a0` | `make data CONFIG=configs/experiments/external_data.yaml` (data on the SU700 drive, decisions D2), then `make test` (macOS arm64) | Passed: all 24 cases built in 72 s with the download already verified, 16 included, leakage check passed on all 96 folds; 442 tests passed, exit 0. Open for the user before Phase 2: O12, folds whose training or validation set lacks a class. CI not run yet (D12). |
 
 ## Phase 0: Repository bootstrap
 
@@ -51,6 +52,6 @@ Required tests:
 
 Gate checks:
 
-- [ ] `make data` completes on all 24 cases
-- [ ] `reports/phase1_data.md` exists, with the inclusion rules applied
-- [ ] `make test` passes
+- [x] `make data` completes on all 24 cases (`5bf67a0`, exit 0)
+- [x] `reports/phase1_data.md` exists, with the inclusion rules applied (16 of 24 cases included)
+- [x] `make test` passes (442 passed)

@@ -11,7 +11,7 @@ Personalised seizure-prediction inference on a TUL PYNQ-Z2 (Zynq-7020). Four bip
 
 ## Status
 
-Phase 0 (repository bootstrap) is done. Phase 1 (CHB-MIT data pipeline) is next and needs two HUMAN steps first: accepting the CHB-MIT licence, and a machine with enough free disk for the 42.6 GB dataset. See [docs/progress.md](docs/progress.md).
+Phases 0 (repository bootstrap) and 1 (CHB-MIT data pipeline) are done. 16 of the 24 CHB-MIT cases meet the inclusion rules; [reports/phase1_data.md](reports/phase1_data.md) lists every case and the reason. Before Phase 2, open question O12 in [docs/decisions.md](docs/decisions.md) needs the user: with the current validation rule, many folds train or validate without interictal windows. CI has not run yet, because the repository has no GitHub remote. See [docs/progress.md](docs/progress.md).
 
 ## Quick start (host)
 
@@ -37,6 +37,8 @@ Hardware phases (7–8) need Vivado and Vitis HLS 2022.2 or 2023.1 on Linux, and
 ## Data and citations (R14)
 
 Raw data is never committed. Downloads go to `data/raw/`, which is git-ignored. Check each dataset's PhysioNet page for its current licence and citation text before downloading; doing so is a HUMAN step in SPEC.md.
+
+`make data` mirrors CHB-MIT (42.6 GB), verifies every file against PhysioNet's `SHA256SUMS.txt`, and builds the timelines, window tables, folds and `reports/phase1_data.md`. A re-run downloads nothing. To keep the data elsewhere, point the `paths` keys at it with an experiment file, as `configs/experiments/external_data.yaml` does for an external drive: `make data CONFIG=configs/experiments/external_data.yaml`.
 
 **CHB-MIT Scalp EEG Database** (PhysioNet, Open Data Commons Attribution License v1.0)
 
