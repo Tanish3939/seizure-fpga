@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 
 from seizure.config import load_config
-from seizure.data.labels import LabelParams, preictal_span, seizure_labels
+from seizure.data.labels import PREICTAL, LabelParams, preictal_span, seizure_labels
 from seizure.data.splits import (
     MIN_BLOCKS,
     Block,
@@ -38,6 +38,7 @@ from seizure.data.splits import (
     make_folds,
     rows_from_ranges,
     save_folds,
+    training_stream_rows,
 )
 from seizure.data.timeline import Seizure
 from seizure.data.windows import WindowParams, build_windows
@@ -268,6 +269,25 @@ def test_the_buffer_drops_windows_near_the_test_block(five_seizures, cfg) -> Non
         # Without the buffer, the fold uses windows that the buffer drops.
         assert _near(train, loose.train_rows, lo, hi) + _near(train, loose.val_rows, lo, hi) > 0
         assert tight.test_stream_rows == loose.test_stream_rows  # the test block stays whole
+
+
+def test_training_stream_rows_are_the_training_fold_of_the_stream(five_seizures, cfg) -> None:
+    _, blocks, train, stream = five_seizures
+    buffer_s = cfg.splits.boundary_buffer_min * 60.0
+    for fold in _folds(train, stream, blocks, cfg, buffer_s=buffer_s):
+        rows = training_stream_rows(fold, stream, blocks, buffer_s)
+        test = blocks[fold.test_block]
+        windows = stream[rows]
+        # Every training block, nothing else, and nothing near the test block.
+        assert set(np.unique(windows["block_id"]).tolist()) == set(fold.train_blocks)
+        lo, hi = test.start_s - buffer_s, test.end_s + buffer_s
+        assert _near(stream, _single_rows(rows), lo, hi) == 0
+        test_preictal = (windows["label"] == PREICTAL) & (windows["seizure_id"] == test.seizure_id)
+        assert not test_preictal.any()
+        # The validation stream is the part of it from the interictal cut on.
+        val = rows_from_ranges(fold.val_stream_rows)
+        assert np.isin(val, rows).all()
+        assert val.size < rows.size
 
 
 def _near(table: np.ndarray, ranges, lo: float, hi: float) -> int:

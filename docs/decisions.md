@@ -238,6 +238,90 @@ On 2026-12-07 the user settled O12 by choosing R2's rule, taken per class. It re
   - The fold left is chb23 loso_04, and the chronological fold identical to it. All 51,180 of chb23's interictal training windows lie in its last block (from 12.4 h to 46.9 h), which is that fold's test block, so no validation rule can give it interictal data (O13).
   - Folds whose validation stream holds under 1 interictal hour, where Task 2.1 falls back to training-fold interictal scores: 32 → 7. The median is 3.8 h.
 
+### D27. Snyder worked example: tolerance 0.001 (O3)
+
+On 2026-12-07 the user settled O3. The formula stays exactly as Task 2.3 writes it. The required test compares λ, chance sensitivity and p with the spec's figures (0.205, 0.263 and 0.118) within an absolute 0.001. The code gives 0.20526, 0.26249 and 0.11712.
+
+### D28. Folds that cannot train are skipped (O13)
+
+On 2026-12-07 the user settled O13. A fold whose training windows lack a class is skipped in training and evaluation. The results file and the report list it with the reason.
+- Only chb23 loso_04 and chb23's chronological fold, which is identical to it, are skipped.
+- chb23's pooled LOSO result uses its other four folds, and chb23 has no chronological result.
+- The rule is `eval/metrics.skip_reason`, so later phases apply it the same way.
+
+### D29. Alarm and threshold details (Task 2.1)
+
+- **Smoothing.** Each window's last n scores are summed directly, not by differencing a running total, so n = 1 returns the scores exactly. Smoothing in a sub-stream (validation or test) restarts at three places:
+  - its first window, so a test block always starts fresh;
+  - every segment start;
+  - every place where its rows jump.
+- **Alarm time and refractory period.** An alarm is raised at its window's end time. The refractory period counts clock time, recording gaps included.
+- **Candidate thresholds.** The distinct values of `np.percentile` (linear interpolation) at 0, 0.5, …, 100 of the smoothed scores of the whole validation stream, every label included.
+- **The search.** It scans from the lowest candidate up and stops at the first that meets the target. It does not bisect, because the false-alarm count need not fall as the threshold rises: an earlier alarm's refractory period can hide later ones. The highest candidate, the largest score, always qualifies, since no score lies above it.
+- **Validation false alarms.** They use Task 2.2's definition (D30), with the seizure onsets outside the test block (R2).
+  - Interictal hours are interictal windows × `eval_hop_s`.
+  - A false-alarm count exactly equal to target × hours passes.
+- **Fallback.** When the validation stream holds under 1 interictal hour, the threshold is chosen on the interictal windows of the fold's whole training-fold stream, validation part included.
+  - That stream is the training blocks, less the boundary buffer and the test seizure's preictal windows (`splits.training_stream_rows`).
+  - Smoothing restarts wherever those rows jump.
+  - The model has seen these windows in training. This is the spec's fallback; it is logged per fold and listed in the report.
+- **NumPy only.** `eval/alarms.py` imports only the standard library and NumPy, so Task 9.4 can copy it to the board; `tests/test_import_rules.py` checks this. For the same reason `choose_threshold` reads the config by attribute instead of importing it. It takes the stream's window end times and break flags as keyword arguments beyond the spec's signature.
+- **Constants.** `PERCENTILE_STEP = 0.5` and `MIN_VAL_INTERICTAL_H = 1.0` come from the task text, and the config has no keys for them.
+
+### D30. Event scoring details (Task 2.2)
+
+- **Scored seizure.** Each test block scores its own seizure. Any other seizure in the block is not scored, but its onset can still excuse an alarm.
+- **Correct alarm.** An alarm at t_a is correct when t_a + sph ≤ onset ≤ t_a + sph + sop, closed at both ends.
+- **False alarm.** "Raised during interictal time" means the alarm's window is labelled interictal. With the default config no onset can lie in such an alarm's prediction span, because interictal windows lie 4 h from every seizure. The onset clause is implemented anyway, for other configs.
+- **Test time.** Each window stands for [t_start, t_start + hop), which is the window itself at the default 2 s hop. Test time is the union of these, so recording gaps are not test time.
+- **Time in warning.** TiW is the share of test time covered by the union of [t_a, t_a + sph + sop]. A warning that runs into a gap or past the end of the block counts only where it overlaps test time, so TiW never exceeds 1.
+- **Undefined FPR/h.** A stream with no interictal window has no FPR/h; it is shown as "–". Medians leave such patients out, and the report counts them.
+
+### D31. Pooling and summary (Task 2.4)
+
+- **Pooled counts.** Per patient, the LOSO folds' seizures, predicted seizures, false alarms, interictal hours, test hours and warning hours add up, because their test blocks are disjoint. TiW is total warning time over total test time, and the chance test runs on the pooled numbers.
+- **Above chance.** A patient is above chance when p < `evaluation.alpha`, strictly.
+- **Window AUC.** It uses the raw scores, not the smoothed ones, of the test windows labelled preictal or interictal, pooled over the patient's folds; each fold's model scores its own block. It is undefined when only one class is present, as for chb23's LOSO folds, whose test blocks hold no interictal window.
+- **Medians.** They use NumPy's median, which averages the middle two values for an even count.
+- **Chronological fold.** It is pooled on its own. It is the same fold as the last LOSO fold (D26), so its numbers repeat that fold's.
+
+### D32. Surrogate test (Task 2.3, off by default)
+
+With `evaluation.surrogates` = R > 0, the test works as follows.
+- Each scored onset moves to a time drawn uniformly over its own block's test time (D30). This is repeated R times, and sensitivity is recomputed at the same alarms each time.
+- p = (1 + number of surrogates that predict at least as many seizures) / (1 + R).
+- The generator is seeded from the config seed and the case name.
+
+The default config leaves the test off.
+
+### D33. Band-power features (Task 2.5)
+
+- **Welch settings.** Welch uses 256-sample segments: 1 s at 256 Hz, which gives 1 Hz bins and three half-overlapping segments per 2 s window. It uses SciPy's defaults otherwise: a Hann taper, each segment's mean removed and a one-sided density. The window's own mean is removed first, as the task says.
+- **Bands.** Band [lo, hi) takes the bins at lo ≤ f < hi, so 0.5–4 Hz is the 1, 2 and 3 Hz bins. Band power is the sum of density × bin width.
+- **Feature value.** The feature is the natural log of band power. Power below 1e-6 counts² is raised to that floor, which only a flat channel reaches.
+- **Input.** Features come from the raw int16 caches, in counts at the case's common scale (N2). They are ordered channel by channel: feature c·5 + b is band b of channel c. Units do not matter after standardisation.
+- **Reading.** Each file's cache is read once, and a window that both tables hold is computed once.
+
+### D34. Baseline classifier and command (Task 2.5)
+
+- **Model.** scikit-learn's `LogisticRegression(class_weight="balanced", max_iter=1000)`, otherwise at its defaults (L2 penalty, C = 1, lbfgs), with `random_state` set to the config seed.
+- **Standardisation.** Features are standardised by a `StandardScaler` fit on the fold's training windows only (R3).
+- **Training and scoring.** It trains on the fold's training windows at the 1 s training hop and scores every window of the 2 s evaluation stream with the decision function. The fold evaluation reads only the rows it needs.
+- **Command.** `seizure baseline` (`make baseline`) writes `results/baseline/results.json` and `reports/phase2_baseline.md`. The results file is committed, like other results JSON.
+  - Like `build-data`, it runs cases in parallel with `--jobs` and takes `--cases` and `--report`.
+  - It exits with status 1 if the random-score check fails (D35).
+- **New modules.**
+  - `eval/metrics.py` also holds the per-fold evaluation (`plan_fold`, `evaluate_fold`).
+  - `eval/report.py` writes the results file and renders the report from it, so no number is typed by hand.
+  - `features/bandpower.py` and `train/baseline.py` are as the task names them.
+
+### D35. Random-score check (Task 2.6)
+
+- **Noise.** Every fold of every patient gets independent N(0, 1) scores, one per stream window. They are drawn afresh for each of the 200 repetitions (`CALIBRATION_REPEATS`, from the task text).
+- **Pipeline.** The noise goes through the whole evaluation: threshold choice with its fallback, alarms, events, pooling and the chance test. Skipped folds stay skipped.
+- **Seeding.** The generator is seeded from the config seed and the case name, so the result does not depend on `--jobs`.
+- **Verdict.** LOSO and chronological are checked separately, over patient × repetition trials. A scheme passes unless a one-sided exact binomial test finds its share above alpha, at level alpha. The report also gives a two-sided exact 95% interval.
+
 ## Open questions
 
 I found these while transcribing the spec. CLAUDE.md says not to change contracts silently, so nothing here has been changed. Each one is to be raised when its phase starts.
@@ -245,7 +329,6 @@ I found these while transcribing the spec. CLAUDE.md says not to change contract
 | # | Phase | Question |
 |---|---|---|
 | O1 | 7–8 | Which Linux x86-64 machine runs Vivado and Vitis HLS? (HUMAN) |
-| O3 | 2 | The Task 2.3 formula gives λ = 0.20526 per hour, chance sensitivity 0.26249 and p = 0.11712. The spec quotes ≈26.3% and ≈0.118, and p matches only if the sensitivity is first rounded to 0.263. Proposal: test with an absolute tolerance of 0.001. |
 | O4 | 3 | N3 int64 margin. With \|state\| < 2^38 each product fits int64, but b1·x − a1·y can reach 1.99 × 2^63 with the default coefficients. Asserting \|state\| < 2^37 closes the gap; real states are near 2^33. Separately, section 3's b1 is exactly −2.0 = −2^25, the most negative 26-bit value: it fits, with no room to spare. |
 | O5 | 4 | The N9 parameter counts (8,274 for v1) exclude BatchNorm, and the FP32 SeizureNet1D has 160 more BN affine parameters. Proposal: count conv and linear parameters, which equal the folded model's count. |
 | O6 | 5, 7 | The element order inside each DEBUG_LAYERS tensor is not specified (DEBUG_TAP is time-major). Proposal: channel-major `[c][t]`, as stored in the ping-pong buffers. |
@@ -254,6 +337,5 @@ I found these while transcribing the spec. CLAUDE.md says not to change contract
 | O9 | 9 | `board/` layout: the layout lists `driver.py`, `verify.py` and `benchmark.py`, but Phases 9–11 use `board/driver/seizure_accel.py`, `board/verify/{run_vectors,replay_stream}.py`, `board/benchmark/bench.py` and `board/demo/run_demo.py`. `_golden` lists `filter.py` (the module is `filter_fixed.py`) and also needs `fixed.py` and `alarms.py`. Register offsets come from `ip.register_map` in H1 but from generated constants in Task 9.2. The golden model's optional numba import clashes with R11 on the board. "Unpack output as H4" in Task 9.2 probably means H2. |
 | O10 | 9 | Does `make deploy` use rsync over SSH (Toolchain) or scp (Task 9.1)? |
 | O11 | 10 | The benchmark covers "1, 2, 4 and 8" channels, but H1 allows 2, 4, 6 and 8. The C baseline file is `cnn_int8.c` in the layout but `cnn_int.c` in Task 10.1. Task 10.4 says `channels.selected`, but the key is `data.channels`. |
-| O13 | 2, 4 | chb23 loso_04 and chb23's chronological fold, which is identical to it, have no interictal window outside their test block (the last block), so they can neither train nor validate on interictal data (D26). Proposal: skip both in per-patient training and evaluation, and list them as skipped in the results. |
 
-Settled on 2026-12-07: O2, the validation set (D14), and then O12, folds that lack a class, which replaced that rule (D26).
+Settled on 2026-12-07: O2, the validation set (D14), and then O12, folds that lack a class, which replaced that rule (D26); O3, the Snyder example's tolerance (D27); O13, folds that cannot train (D28).

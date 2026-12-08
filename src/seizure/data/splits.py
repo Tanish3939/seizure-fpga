@@ -72,6 +72,7 @@ __all__ = [
     "make_folds",
     "rows_from_ranges",
     "save_folds",
+    "training_stream_rows",
 ]
 
 #: LOSO needs a test seizure, a validation seizure and at least one training seizure.
@@ -264,6 +265,20 @@ def fold_class_counts(
         "val_interictal": int(np.count_nonzero(val == INTERICTAL)),
         "val_stream_interictal": int(np.count_nonzero(stream == INTERICTAL)),
     }
+
+
+def training_stream_rows(
+    fold: Fold, eval_stream: np.ndarray, blocks: Sequence[Block], buffer_s: float
+) -> np.ndarray:
+    """Rows of ``eval_stream`` in the fold's training fold.
+
+    That is the stream of the training blocks, less windows within ``buffer_s`` of the
+    test block and any window preictal for the test seizure: the same selection as the
+    fold's training and validation windows. Task 2.1 chooses the threshold on its
+    interictal windows when validation holds too little interictal time.
+    """
+    test = next(b for b in blocks if b.id == fold.test_block)
+    return np.flatnonzero(_select(eval_stream, fold.train_blocks, test, buffer_s))
 
 
 def rows_from_ranges(ranges: Ranges) -> np.ndarray:

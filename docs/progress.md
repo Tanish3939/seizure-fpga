@@ -56,3 +56,27 @@ Gate checks:
 - [x] `make data` completes on all 24 cases (`5bf67a0`, exit 0)
 - [x] `reports/phase1_data.md` exists, with the inclusion rules applied (16 of 24 cases included)
 - [x] `make test` passes (442 passed)
+
+## Phase 2: Evaluation harness and baseline
+
+Gate: `make baseline` generates `reports/phase2_baseline.md`; alarm, event and chance tests pass, including the Snyder worked example; random scores are not significant; all tests pass.
+
+- [x] 2.1 Alarm logic (`eval/alarms.py`): `smooth(scores, segment_break, n)`, a causal moving mean over the last `n` windows that restarts at every segment break; `raise_alarms(t_end, smoothed, thr, refractory_s)` with `refractory_s = (sph + sop) × 60`; `choose_threshold(val_stream_scores, val_labels, cfg)`: candidates at every 0.5th percentile of the smoothed validation scores, the lowest whose validation false alarms per interictal hour are at most `target_fpr_per_h`; with under 1 interictal hour of validation, use training-fold interictal scores and log it
+- [x] 2.2 Event scoring (`eval/events.py`): an alarm is correct for a seizure whose onset lies in `[t_a + sph, t_a + sph + sop]`; a leading, scorable seizure is predicted if any alarm is correct for it; a false alarm is an alarm raised during interictal time whose window contains no seizure onset; FPR/h; time in warning ρ; `EventResult(n_seizures, n_predicted, false_alarms, interictal_h, test_h, tiw, alarm_times)`
+- [x] 2.3 Chance comparison (`eval/chance.py`, Snyder et al. 2008): λ, chance sensitivity, one-sided binomial p, IoC; the paper's worked example as a test; a seizure-time surrogate test when `evaluation.surrogates > 0`
+- [x] 2.4 Aggregation and reports (`eval/metrics.py`, `eval/report.py`): per patient, pool the LOSO test blocks; across patients, the number above chance at α = 0.05 and the median sensitivity, FPR/h and TiW, with window AUC in a secondary column; the same for the chronological fold; every results JSON records config hash, git commit, seed and per-fold thresholds (R12)
+- [x] 2.5 Baseline (`features/bandpower.py`, `train/baseline.py`): log band power from Welch's method on the mean-removed raw window, in 0.5–4, 4–8, 8–13, 13–30 and 30–40 Hz (20 features for 4 channels); logistic regression with `class_weight="balanced"`, standardised with training-fold statistics only (R3), scored by `decision_function`; every included patient through LOSO and chronological folds with the full alarm pipeline
+- [ ] 2.6 Harness calibration check: random-noise scores through the whole pipeline on every patient and fold, 200 times; the fraction of patients called significant at α = 0.05 is at most about 5%; recorded in the report
+- [ ] Deliverable: `reports/phase2_baseline.md` with the per-patient table, the cross-patient summary, the chronological results and the random-score check
+
+Required tests:
+
+- [x] Unit tests for alarms, events and chance, including the Snyder worked example
+
+Gate checks:
+
+- [ ] `make baseline` generates `reports/phase2_baseline.md`
+- [ ] Alarm, event and chance tests pass, including the Snyder worked example
+- [ ] The random-score check passes
+- [ ] `make test` passes
+- [ ] HUMAN: the user reads `reports/phase2_baseline.md` and confirms the evaluation protocol before any model is trained

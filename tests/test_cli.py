@@ -27,7 +27,7 @@ SPEC_SUBCOMMANDS = {
 }
 
 
-BUILT = {"download", "build-data"}  # Phase 1
+BUILT = {"download", "build-data", "baseline"}  # Phases 1 and 2
 
 
 def test_stub_list_is_the_spec_list_minus_built_commands() -> None:
@@ -93,14 +93,14 @@ def test_default_config_path_is_relative_to_repo_root(
 
 def test_module_entry_point(repo_root: Path) -> None:
     result = subprocess.run(
-        [sys.executable, "-m", "seizure.cli", "baseline"],
+        [sys.executable, "-m", "seizure.cli", "filter-golden"],
         cwd=repo_root,
         capture_output=True,
         text=True,
         check=False,
     )
     assert result.returncode == EXIT_NOT_IMPLEMENTED
-    assert "Phase 2" in result.stderr
+    assert "Phase 3" in result.stderr
 
 
 @pytest.mark.parametrize(

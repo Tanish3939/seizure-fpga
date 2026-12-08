@@ -3,6 +3,8 @@
 - R11: code under board/ imports only the standard library, NumPy and pynq.
 - src/seizure/golden/ is NumPy-only (numba optional) and imports its siblings
   relatively, so ``make deploy`` can copy it to the board unchanged.
+- src/seizure/eval/alarms.py is NumPy-only, so Phase 9 can copy it to the board for the
+  stream replay (Task 9.4).
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ STDLIB = frozenset(sys.stdlib_module_names)
 RULES: dict[str, frozenset[str]] = {
     "board": frozenset({"numpy", "pynq"}),
     "src/seizure/golden": frozenset({"numpy", "numba"}),
+    "src/seizure/eval/alarms.py": frozenset({"numpy"}),
 }
 
 
@@ -36,7 +39,8 @@ def imported_roots(path: Path) -> set[str]:
 @pytest.mark.parametrize("area", sorted(RULES))
 def test_imports_stay_inside_the_allowed_set(repo_root: Path, area: str) -> None:
     allowed = STDLIB | RULES[area]
-    files = sorted((repo_root / area).rglob("*.py"))
+    target = repo_root / area
+    files = [target] if target.is_file() else sorted(target.rglob("*.py"))
     assert files, f"no Python files under {area}"
     bad = {
         str(path.relative_to(repo_root)): sorted(imported_roots(path) - allowed)
