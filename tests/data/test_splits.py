@@ -3,13 +3,15 @@
 The leakage property test (Phase 1, required test 2) runs here on seeded random
 synthetic cases (docs/decisions.md, D15). For every fold it checks, sample by sample,
 that no training or validation window holds a sample of the test block or of the
-boundary buffer around it. ``build-data`` runs :func:`check_fold` on every fold of
-every real included case as well.
+boundary buffer around it, and that no validation window shares a sample with a
+training window. It also rebuilds every fold from the rules (D26) and compares.
+``build-data`` runs :func:`check_fold` on every fold of every real included case as well.
 """
 
 from __future__ import annotations
 
 import json
+import math
 from collections import Counter
 from dataclasses import replace
 from pathlib import Path
@@ -25,6 +27,8 @@ from seizure.data.splits import (
     Fold,
     LeakageError,
     SplitError,
+    _shares_samples,
+    _tail_count,
     assign_blocks,
     check_fold,
     cross_patient_folds,
@@ -66,6 +70,23 @@ def _window_params(cfg, fs: float) -> WindowParams:
 
 def _seizures(*pairs: tuple[float, float]) -> list[Seizure]:
     return [Seizure("chb90_01.edf", float(a), float(b)) for a, b in pairs]
+
+
+def _folds(train, stream, blocks, cfg, buffer_s: float = 0.0, fs: float = LOW_FS) -> list[Fold]:
+    """``make_folds`` with the configured validation fraction and window length at ``fs``."""
+    return make_folds(
+        train,
+        stream,
+        blocks,
+        buffer_s=buffer_s,
+        val_fraction=cfg.splits.val_tail_fraction,
+        window_samples=round(cfg.data.window_s * fs),
+    )
+
+
+def _single_rows(rows: np.ndarray) -> tuple[tuple[int, int], ...]:
+    """Row ranges naming ``rows``, one range per row."""
+    return tuple((int(r), int(r) + 1) for r in np.sort(rows))
 
 
 # -- blocks -----------------------------------------------------------------------------
@@ -138,27 +159,91 @@ def five_seizures(make_timeline, cfg, params):
     return timeline, blocks, train, stream
 
 
-def test_fold_structure(five_seizures) -> None:
+def test_fold_structure(five_seizures, cfg) -> None:
     _, blocks, train, stream = five_seizures
-    folds = make_folds(train, stream, blocks, buffer_s=0.0)
+    folds = _folds(train, stream, blocks, cfg)
     assert [f.name for f in folds] == [f"loso_{i:02d}" for i in range(5)] + ["chronological"]
+    n_val = min(math.ceil(cfg.splits.val_tail_fraction * 4), 3)  # of four training seizures
     for i, fold in enumerate(folds[:5]):
         assert fold.scheme == "loso"
         assert fold.test_block == i
-        assert fold.val_blocks == ((4,) if i != 4 else (3,))  # the latest other block (O2)
-        assert set(fold.train_blocks) == {0, 1, 2, 3, 4} - {i, *fold.val_blocks}
+        others = tuple(b for b in range(5) if b != i)
+        assert fold.train_blocks == others
+        assert fold.val_seizures == others[-n_val:]  # block b holds seizure b here
         test_rows = rows_from_ranges(fold.test_stream_rows)
         np.testing.assert_array_equal(test_rows, np.flatnonzero(stream["block_id"] == i))
     chrono = folds[-1]
-    assert (chrono.scheme, chrono.test_block, chrono.val_blocks) == ("chronological", 4, (3,))
-    assert chrono.train_blocks == (0, 1, 2)
+    assert (chrono.scheme, chrono.test_block, chrono.train_blocks) == (
+        "chronological",
+        4,
+        (0, 1, 2, 3),
+    )
     assert replace(chrono, name="loso_04", scheme="loso") == folds[4]
 
 
-def test_windows_straddling_a_cut_are_never_used(five_seizures) -> None:
+def test_validation_is_the_last_part_of_each_class(five_seizures, cfg) -> None:
+    """R2 per class (D26): the latest seizures, whole, and the latest interictal windows."""
+    _, blocks, train, stream = five_seizures
+    fraction = cfg.splits.val_tail_fraction
+    for fold in _folds(train, stream, blocks, cfg):
+        va_rows = rows_from_ranges(fold.val_rows)
+        tr = train[rows_from_ranges(fold.train_rows)]
+        va = train[va_rows]
+        for table in (tr, va):
+            assert set(np.unique(table["label"])) == {0, 1}  # both classes, both sets
+
+        # Preictal: every window of the validation seizures validates, and they are latest.
+        pool = (train["block_id"] >= 0) & (train["block_id"] != fold.test_block)
+        val_seizures = np.isin(train["seizure_id"], fold.val_seizures)
+        np.testing.assert_array_equal(
+            va_rows[va["label"] == 1], np.flatnonzero(pool & (train["label"] == 1) & val_seizures)
+        )
+        assert tr["t_start"][tr["label"] == 1].max() < va["t_start"][va["label"] == 1].min()
+
+        # Interictal: ceil(f * n) windows from the cut on, less the one that overlaps the
+        # last training window; everything before the cut trains.
+        n = int(np.count_nonzero(pool & (train["label"] == 0)))
+        cut = fold.val_interictal_from_s
+        n_train, n_val = (tr["label"] == 0).sum(), (va["label"] == 0).sum()
+        assert n_train == n - math.ceil(fraction * n)
+        assert n_val == math.ceil(fraction * n) - 1
+        assert (tr["t_start"][tr["label"] == 0] < cut).all()
+        assert (va["t_start"][va["label"] == 0] > cut).all()
+
+        # The validation stream: the stream from the cut on, less the window at the cut
+        # when it overlaps the last training window.
+        after = (stream["block_id"] >= 0) & (stream["block_id"] != fold.test_block)
+        after_rows = np.flatnonzero(after & (stream["t_start"] >= cut))
+        vs_rows = rows_from_ranges(fold.val_stream_rows)
+        assert np.isin(vs_rows, after_rows).all()
+        missing = np.setdiff1d(after_rows, vs_rows)
+        assert missing.size <= 1 and (stream["t_start"][missing] == cut).all()
+
+
+def test_tail_count() -> None:
+    assert [_tail_count(k, 0.25) for k in range(8)] == [0, 0, 1, 1, 1, 2, 2, 2]
+    assert _tail_count(10, 0.3) == 3  # 0.3 * 10 is not exactly 3 in floating point
+    assert _tail_count(2, 0.9) == 1  # training keeps at least one
+    assert _tail_count(40_000, 0.25) == 10_000
+
+
+def test_shares_samples_compares_sample_ranges_within_one_file() -> None:
+    dtype = [("seg_idx", "<i4"), ("start_sample", "<i8")]
+    # Windows of 4 samples: [start, start + 4).
+    a = np.array([(0, 0), (0, 4), (0, 5), (0, 1000), (1, 0), (2, 100)], dtype=dtype)
+    b = np.array([(0, 8), (1, 3), (2, 0)], dtype=dtype)
+    # (0, 4) only touches (0, 8); (0, 5) shares sample 8; (0, 1000) and (1, 3) are in
+    # different files; (1, 0) shares sample 3.
+    assert _shares_samples(a, b, 4).tolist() == [False, False, True, False, True, False]
+    assert _shares_samples(b, a, 4).tolist() == [True, True, False]
+    assert not _shares_samples(a, b[:0], 4).any()
+    assert _shares_samples(a[:0], b, 4).size == 0
+
+
+def test_windows_straddling_a_cut_are_never_used(five_seizures, cfg) -> None:
     _, blocks, train, stream = five_seizures
     assert (train["block_id"] == -1).sum() >= 4 and (stream["block_id"] == -1).sum() >= 4
-    for fold in make_folds(train, stream, blocks, buffer_s=0.0):
+    for fold in _folds(train, stream, blocks, cfg):
         used = [
             train["block_id"][rows_from_ranges(fold.train_rows)],
             train["block_id"][rows_from_ranges(fold.val_rows)],
@@ -172,41 +257,38 @@ def test_the_buffer_drops_windows_near_the_test_block(five_seizures, cfg) -> Non
     _, blocks, train, stream = five_seizures
     buffer_s = cfg.splits.boundary_buffer_min * 60.0
     assert buffer_s > 0
-    plain = make_folds(train, stream, blocks, buffer_s=0.0)
-    buffered = make_folds(train, stream, blocks, buffer_s=buffer_s)
+    plain = _folds(train, stream, blocks, cfg)
+    buffered = _folds(train, stream, blocks, cfg, buffer_s=buffer_s)
     for loose, tight in zip(plain, buffered, strict=True):
         test = blocks[tight.test_block]
-        for field, table in (("train_rows", train), ("val_rows", train)):
-            before = rows_from_ranges(getattr(loose, field))
-            after = rows_from_ranges(getattr(tight, field))
-            dropped = np.setdiff1d(before, after)
-            assert np.isin(after, before).all()
-            rows = table[dropped]
-            assert (
-                (rows["t_end"] > test.start_s - buffer_s)
-                & (rows["t_start"] < test.end_s + buffer_s)
-            ).all()
-            kept = table[after]
-            assert (
-                (kept["t_end"] <= test.start_s - buffer_s)
-                | (kept["t_start"] >= test.end_s + buffer_s)
-            ).all()
+        lo, hi = test.start_s - buffer_s, test.end_s + buffer_s
+        assert _near(train, tight.train_rows, lo, hi) == 0
+        assert _near(train, tight.val_rows, lo, hi) == 0
+        assert _near(stream, tight.val_stream_rows, lo, hi) == 0
+        # Without the buffer, the fold uses windows that the buffer drops.
+        assert _near(train, loose.train_rows, lo, hi) + _near(train, loose.val_rows, lo, hi) > 0
         assert tight.test_stream_rows == loose.test_stream_rows  # the test block stays whole
-    assert sum(len(rows_from_ranges(f.train_rows)) for f in buffered) < sum(
-        len(rows_from_ranges(f.train_rows)) for f in plain
-    )
 
 
-def test_folds_need_three_blocks(five_seizures) -> None:
+def _near(table: np.ndarray, ranges, lo: float, hi: float) -> int:
+    """How many windows named by ``ranges`` reach into ``[lo, hi)``."""
+    windows = table[rows_from_ranges(ranges)]
+    return int(np.count_nonzero((windows["t_end"] > lo) & (windows["t_start"] < hi)))
+
+
+def test_folds_need_three_blocks_and_a_fraction_in_0_1(five_seizures, cfg) -> None:
     _, blocks, train, stream = five_seizures
     assert MIN_BLOCKS == 3
     with pytest.raises(SplitError, match="at least 3"):
-        make_folds(train, stream, blocks[:2], buffer_s=0.0)
+        _folds(train, stream, blocks[:2], cfg)
+    for fraction in (0.0, 1.0):
+        with pytest.raises(SplitError, match="must lie in"):
+            make_folds(train, stream, blocks, buffer_s=0.0, val_fraction=fraction, window_samples=4)
 
 
-def test_fold_class_counts(five_seizures) -> None:
+def test_fold_class_counts(five_seizures, cfg) -> None:
     _, blocks, train, stream = five_seizures
-    fold = make_folds(train, stream, blocks, buffer_s=0.0)[0]
+    fold = _folds(train, stream, blocks, cfg)[0]
     counts = fold_class_counts(fold, train, stream)
     tr = train["label"][rows_from_ranges(fold.train_rows)]
     va = train["label"][rows_from_ranges(fold.val_rows)]
@@ -219,8 +301,10 @@ def test_fold_class_counts(five_seizures) -> None:
         "val_stream_interictal": int((vs == 0).sum()),
     }
     assert min(counts.values()) > 0
-    preictal = np.flatnonzero((train["label"] == 1) & (train["block_id"] == fold.val_blocks[0]))
-    one_class = replace(fold, val_rows=((int(preictal[0]), int(preictal[-1]) + 1),))
+    preictal = np.flatnonzero(
+        (train["label"] == 1) & np.isin(train["seizure_id"], fold.val_seizures)
+    )
+    one_class = replace(fold, val_rows=_single_rows(preictal))
     assert fold_class_counts(one_class, train, stream)["val_interictal"] == 0
 
 
@@ -230,9 +314,10 @@ def test_rows_from_ranges() -> None:
     assert empty.size == 0 and empty.dtype == np.int64
 
 
-def test_folds_round_trip(five_seizures, tmp_path: Path) -> None:
+def test_folds_round_trip(five_seizures, cfg, tmp_path: Path) -> None:
     _, blocks, train, stream = five_seizures
-    folds = make_folds(train, stream, blocks, buffer_s=600.0)
+    folds = _folds(train, stream, blocks, cfg, buffer_s=600.0)
+    folds.append(replace(folds[0], name="no_interictal_tail", val_interictal_from_s=None))
     path = tmp_path / "chb90" / "folds.json"
     save_folds(path, "chb90", blocks, folds, meta={"included": True, "seed": 7})
     blocks_back, folds_back, meta = load_folds(path)
@@ -272,26 +357,69 @@ def _rows_in_block(table: np.ndarray, block: int) -> tuple[tuple[int, int], ...]
 
 def test_check_fold_passes_real_folds(five_seizures, cfg) -> None:
     _, blocks, train, stream = five_seizures
-    for fold in make_folds(train, stream, blocks, buffer_s=600.0):
+    for fold in _folds(train, stream, blocks, cfg, buffer_s=600.0):
         _check(fold, five_seizures, cfg)
 
 
 def test_check_fold_catches_planted_leaks(five_seizures, cfg) -> None:
     _, blocks, train, stream = five_seizures
-    fold = make_folds(train, stream, blocks, buffer_s=0.0)[2]
+    fold = _folds(train, stream, blocks, cfg)[2]
+    assert fold.val_seizures == (4,)
     test_train_rows = _rows_in_block(train, fold.test_block)
-    plants = {
-        "outside blocks": replace(fold, train_rows=fold.train_rows + test_train_rows),
-        "share rows": replace(fold, val_rows=fold.val_rows + fold.train_rows[:1]),
-        "validation windows outside": replace(fold, val_blocks=(fold.test_block,)),
-        "validation stream windows outside": replace(
-            fold, val_stream_rows=_rows_in_block(stream, fold.test_block)
+    train_rows, val_rows = rows_from_ranges(fold.train_rows), rows_from_ranges(fold.val_rows)
+
+    # The window at the interictal cut overlaps the last training window, so it was dropped.
+    cut = fold.val_interictal_from_s
+    cut_row = int(np.flatnonzero(train["t_start"] == cut)[0])
+    assert cut_row not in train_rows and cut_row not in val_rows
+    # A stream window inside the preictal span of seizure 0, which trains.
+    first = train[(train["label"] == 1) & (train["seizure_id"] == 0)]
+    span = (stream["t_start"] >= first["t_start"].min()) & (stream["t_end"] <= first["t_end"].max())
+    span_row = int(np.flatnonzero(span)[0])
+    # Seizure 0 validates and seizure 4 trains: the right sides, the wrong order.
+    early = train_rows[(train["label"][train_rows] == 1) & (train["seizure_id"][train_rows] == 0)]
+    late = val_rows[train["label"][val_rows] == 1]
+    swapped = replace(
+        fold,
+        val_seizures=(0,),
+        train_rows=_single_rows(np.union1d(np.setdiff1d(train_rows, early), late)),
+        val_rows=_single_rows(np.union1d(np.setdiff1d(val_rows, late), early)),
+    )
+
+    plants = [
+        (
+            "training windows outside blocks",
+            replace(fold, train_rows=fold.train_rows + test_train_rows),
         ),
-        "test stream rows outside": replace(
-            fold, test_stream_rows=fold.test_stream_rows + _rows_in_block(stream, 0)
+        ("share rows", replace(fold, val_rows=fold.val_rows + fold.train_rows[:1])),
+        (
+            "validation windows outside blocks",
+            replace(fold, val_rows=fold.val_rows + test_train_rows),
         ),
-    }
-    for message, planted in plants.items():
+        (
+            "validation stream windows outside",
+            replace(fold, val_stream_rows=_rows_in_block(stream, fold.test_block)),
+        ),
+        (
+            "validation windows share samples with training",
+            replace(fold, val_rows=fold.val_rows + ((cut_row, cut_row + 1),)),
+        ),
+        (
+            "validation stream windows share samples with training",
+            replace(fold, val_stream_rows=fold.val_stream_rows + ((span_row, span_row + 1),)),
+        ),
+        ("wrong side of the split", replace(fold, val_seizures=())),
+        ("wrong side of the split", replace(fold, val_seizures=(3, 4))),
+        ("do not follow training", swapped),
+        ("wrong side of the interictal cut", replace(fold, val_interictal_from_s=cut + HOUR)),
+        ("wrong side of the interictal cut", replace(fold, val_interictal_from_s=cut - HOUR)),
+        ("wrong side of the interictal cut", replace(fold, val_interictal_from_s=None)),
+        (
+            "test stream rows outside",
+            replace(fold, test_stream_rows=fold.test_stream_rows + _rows_in_block(stream, 0)),
+        ),
+    ]
+    for message, planted in plants:
         with pytest.raises(LeakageError, match=message):
             _check(planted, five_seizures, cfg)
 
@@ -299,13 +427,30 @@ def test_check_fold_catches_planted_leaks(five_seizures, cfg) -> None:
 def test_check_fold_catches_a_leak_that_block_ids_hide(five_seizures, cfg) -> None:
     """A test-block window relabelled as training passes the block check; the samples don't."""
     _, blocks, train, stream = five_seizures
-    fold = make_folds(train, stream, blocks, buffer_s=0.0)[2]
+    fold = _folds(train, stream, blocks, cfg)[2]
     row = int(np.flatnonzero(train["block_id"] == fold.test_block)[10])
     forged = train.copy()
     forged["block_id"][row] = fold.train_blocks[0]
     planted = replace(fold, train_rows=((row, row + 1), *fold.train_rows))
     with pytest.raises(LeakageError, match="shares samples with test block"):
         _check(planted, five_seizures, cfg, train=forged)
+
+
+def test_the_test_seizure_never_trains_even_outside_its_block(five_seizures, cfg) -> None:
+    """Leave one seizure out: a window labelled preictal for the test seizure but lying in
+    another block (possible when the leading gap is shorter than SPH + SOP) is dropped."""
+    _, blocks, train, stream = five_seizures
+    fold = _folds(train, stream, blocks, cfg)[2]
+    rows = rows_from_ranges(fold.train_rows)
+    row = int(rows[train["label"][rows] == 1][0])  # a preictal window of seizure 0
+    forged = train.copy()
+    forged["seizure_id"][row] = blocks[fold.test_block].seizure_id
+    with pytest.raises(LeakageError, match="training windows are preictal for the test seizure"):
+        _check(fold, five_seizures, cfg, train=forged)
+    rebuilt = _folds(forged, stream, blocks, cfg)[2]
+    assert row not in rows_from_ranges(rebuilt.train_rows)
+    assert row not in rows_from_ranges(rebuilt.val_rows)
+    _check(rebuilt, five_seizures, cfg, train=forged)
 
 
 # -- the leakage property on random synthetic cases -------------------------------------
@@ -365,43 +510,111 @@ def _wholly_inside(table: np.ndarray, blocks, ids) -> np.ndarray:
     return mask
 
 
-def _assert_fold_is_sound(fold, blocks, timeline, train, stream, width, buffer_s) -> None:
-    n = len(blocks)
+def _covered_by(table, rows, train, train_rows, timeline, width: int) -> np.ndarray:
+    """Rows of ``table`` whose window shares a sample with a training window, found by
+    marking every sample of every file that some window in ``train_rows`` covers."""
+    hits = []
+    for seg_idx, segment in enumerate(timeline.segments):
+        mine = rows[table["seg_idx"][rows] == seg_idx]
+        if not mine.size:
+            continue
+        starts = train["start_sample"][train_rows[train["seg_idx"][train_rows] == seg_idx]]
+        delta = np.zeros(segment.n_samples + 1, dtype=np.int64)
+        np.add.at(delta, starts, 1)
+        np.add.at(delta, starts + width, -1)
+        marked = np.concatenate([[0], np.cumsum(np.cumsum(delta)[:-1] > 0)])
+        first = table["start_sample"][mine]
+        hits.append(mine[marked[first + width] > marked[first]])
+    return np.concatenate(hits) if hits else np.zeros(0, dtype=np.int64)
+
+
+def _reference_fold(fold, blocks, timeline, train, stream, width, buffer_s, fraction):
+    """The fold's validation split and rows, rebuilt from the rules by other means: the
+    training fold is every other block's windows outside the buffer, less the test
+    seizure's preictal windows; validation is the latest ceil(f k) of its k seizures and
+    the latest ceil(f n) of its n interictal windows (each leaving training at least
+    one), and the stream from that interictal cut on, less every window that shares a
+    sample with training (R2 per class, D26)."""
     test = blocks[fold.test_block]
-    # The spec's fold layout, with validation on the latest other block (O2).
-    if fold.scheme == "loso":
-        assert fold.val_blocks == (max(set(range(n)) - {fold.test_block}),)
-        assert set(fold.train_blocks) == set(range(n)) - {fold.test_block, *fold.val_blocks}
-    else:
-        assert (fold.test_block, fold.val_blocks, fold.train_blocks) == (
-            n - 1,
-            (n - 2,),
-            tuple(range(n - 2)),
-        )
-    roles = {
-        "training": (train, fold.train_rows, fold.train_blocks),
-        "validation": (train, fold.val_rows, fold.val_blocks),
-        "validation stream": (stream, fold.val_stream_rows, fold.val_blocks),
-    }
-    for role, (table, ranges, allowed) in roles.items():
-        rows = rows_from_ranges(ranges)
-        # The property: no training or validation window shares a sample with the test
-        # block (R1, R2), nor with the boundary buffer around it.
-        assert _touching(table, rows, timeline, LOW_FS, width, test.start_s, test.end_s).size == 0
-        lo, hi = test.start_s - buffer_s, test.end_s + buffer_s
-        assert _touching(table, rows, timeline, LOW_FS, width, lo, hi).size == 0, role
-        # Nothing else is dropped: every window of the role's blocks outside the buffer is used.
+    others = [b.id for b in blocks if b.id != fold.test_block]
+    lo, hi = test.start_s - buffer_s, test.end_s + buffer_s
+
+    def held_out(table):
+        return (table["label"] == 1) & (table["seizure_id"] == test.seizure_id)
+
+    def pool(table):
         near = (table["t_end"] > lo) & (table["t_start"] < hi)
-        expected = np.flatnonzero(_wholly_inside(table, blocks, allowed) & ~near)
-        np.testing.assert_array_equal(rows, expected, err_msg=role)
-    assert not np.intersect1d(
-        rows_from_ranges(fold.train_rows), rows_from_ranges(fold.val_rows)
-    ).size
+        return _wholly_inside(table, blocks, others) & ~near & ~held_out(table)
+
+    def tail(k: int) -> int:
+        return min(math.ceil(fraction * k), k - 1) if k > 1 else 0
+
+    in_pool = pool(train)
+    preictal = in_pool & (train["label"] == 1)
+    by_onset = sorted(
+        set(train["seizure_id"][preictal].tolist()), key=lambda s: timeline.seizures[s].onset_s
+    )
+    val_seizures = tuple(by_onset[len(by_onset) - tail(len(by_onset)) :])
+    val_preictal = preictal & np.isin(train["seizure_id"], val_seizures)
+    interictal = np.flatnonzero(in_pool & (train["label"] == 0))
+    split = interictal.size - tail(interictal.size)
+    cut = float(train["t_start"][interictal[split]]) if split < interictal.size else None
+
+    train_rows = np.union1d(np.flatnonzero(preictal & ~val_preictal), interictal[:split])
+    candidates = {
+        "validation": (train, np.union1d(np.flatnonzero(val_preictal), interictal[split:])),
+        "validation stream": (
+            stream,
+            np.flatnonzero(pool(stream) & (stream["t_start"] >= cut))
+            if cut is not None
+            else np.zeros(0, dtype=np.int64),
+        ),
+    }
+    rows = {"training": train_rows}
+    outside = _wholly_inside(train, blocks, others) & held_out(train)
+    dropped = {"test seizure preictal": int(np.count_nonzero(outside))}
+    for role, (table, wanted) in candidates.items():
+        shared = _covered_by(table, wanted, train, train_rows, timeline, width)
+        rows[role] = np.setdiff1d(wanted, shared)
+        dropped[role] = shared.size
+    return val_seizures, cut, rows, dropped
+
+
+def _assert_fold_is_sound(fold, blocks, timeline, train, stream, width, buffer_s, fraction):
+    """Check one fold sample by sample and against the rules; return how many windows the
+    rules dropped: per validation role, those that share samples with training, and the
+    test seizure's preictal windows outside its block."""
+    test = blocks[fold.test_block]
+    assert fold.train_blocks == tuple(b.id for b in blocks if b.id != fold.test_block)
+    roles = {
+        "training": (train, rows_from_ranges(fold.train_rows)),
+        "validation": (train, rows_from_ranges(fold.val_rows)),
+        "validation stream": (stream, rows_from_ranges(fold.val_stream_rows)),
+    }
+    lo, hi = test.start_s - buffer_s, test.end_s + buffer_s
+    for role, (table, rows) in roles.items():
+        # The property: no training or validation window shares a sample with the test
+        # block (R1, R2), nor with the boundary buffer around it ...
+        assert _touching(table, rows, timeline, LOW_FS, width, test.start_s, test.end_s).size == 0
+        assert _touching(table, rows, timeline, LOW_FS, width, lo, hi).size == 0, role
+    # ... and no validation window shares a sample with a training window.
+    train_rows = roles["training"][1]
+    for role in ("validation", "validation stream"):
+        table, rows = roles[role]
+        assert _covered_by(table, rows, train, train_rows, timeline, width).size == 0, role
+    # The fold is what the rules give, rebuilt independently.
+    val_seizures, cut, expected, dropped = _reference_fold(
+        fold, blocks, timeline, train, stream, width, buffer_s, fraction
+    )
+    assert (fold.val_seizures, fold.val_interictal_from_s) == (val_seizures, cut)
+    for role, (_, rows) in roles.items():
+        np.testing.assert_array_equal(rows, expected[role], err_msg=role)
     # The test block is evaluated whole, as a stream.
     test_rows = rows_from_ranges(fold.test_stream_rows)
     np.testing.assert_array_equal(
         test_rows, np.flatnonzero(_wholly_inside(stream, blocks, [fold.test_block]))
     )
+    return dropped
 
 
 def _cut_rules(blocks, seizures, p: LabelParams) -> list[str]:
@@ -422,9 +635,11 @@ def _cut_rules(blocks, seizures, p: LabelParams) -> list[str]:
 def test_no_fold_leaks_on_random_cases(rng, make_timeline, cfg, params) -> None:
     window_params = _window_params(cfg, LOW_FS)
     width = window_params.window_samples
+    fraction = cfg.splits.val_tail_fraction
     buffers = (0.0, cfg.splits.boundary_buffer_min * 60.0)
     cases = folds_checked = windows_checked = 0
     rules: Counter[str] = Counter()
+    dropped: Counter[str] = Counter()  # validation windows that shared samples with training
     for _ in range(50 * N_RANDOM_CASES):
         if cases == N_RANDOM_CASES:
             break
@@ -439,9 +654,20 @@ def test_no_fold_leaks_on_random_cases(rng, make_timeline, cfg, params) -> None:
         train, stream = build_windows(timeline, flags, p, window_params, blocks)
         starts = [s.start_s for s in timeline.segments]
         for buffer_s in buffers:
-            for fold in make_folds(train, stream, blocks, buffer_s):
+            folds = _folds(train, stream, blocks, cfg, buffer_s)
+            n = len(blocks)
+            assert [(f.scheme, f.test_block) for f in folds] == [
+                *(("loso", i) for i in range(n)),
+                ("chronological", n - 1),
+            ]
+            assert replace(folds[-1], name=folds[n - 1].name, scheme="loso") == folds[n - 1]
+            for fold in folds:
                 check_fold(fold, train, stream, blocks, starts, LOW_FS, width)
-                _assert_fold_is_sound(fold, blocks, timeline, train, stream, width, buffer_s)
+                dropped.update(
+                    _assert_fold_is_sound(
+                        fold, blocks, timeline, train, stream, width, buffer_s, fraction
+                    )
+                )
                 folds_checked += 1
                 windows_checked += sum(
                     b - a for a, b in fold.train_rows + fold.val_rows + fold.val_stream_rows
@@ -450,14 +676,18 @@ def test_no_fold_leaks_on_random_cases(rng, make_timeline, cfg, params) -> None:
     assert folds_checked >= 2 * (MIN_BLOCKS + 1) * N_RANDOM_CASES
     assert windows_checked > 100_000
     assert set(rules) == {"midpoint", "span start", "earlier offset"}, rules
-    print(f"{cases} cases, {folds_checked} folds, {windows_checked} windows, cuts {dict(rules)}")
+    assert min(dropped[k] for k in ("validation", "validation stream", "test seizure preictal")) > 0
+    print(
+        f"{cases} cases, {folds_checked} folds, {windows_checked} windows, cuts {dict(rules)}, "
+        f"windows dropped {dict(dropped)}"
+    )
 
 
-def test_the_brute_force_reference_finds_planted_leaks(five_seizures, cfg) -> None:
-    """The property is not vacuous: the sample-by-sample reference sees a planted leak."""
+def test_the_brute_force_references_find_planted_leaks(five_seizures, cfg) -> None:
+    """The property is not vacuous: the sample-by-sample references see planted leaks."""
     timeline, blocks, train, stream = five_seizures
     width = round(cfg.data.window_s * LOW_FS)
-    fold = make_folds(train, stream, blocks, buffer_s=0.0)[2]
+    fold = _folds(train, stream, blocks, cfg)[2]
     test = blocks[fold.test_block]
     clean = rows_from_ranges(fold.train_rows)
     assert _touching(train, clean, timeline, LOW_FS, width, test.start_s, test.end_s).size == 0
@@ -467,6 +697,12 @@ def test_the_brute_force_reference_finds_planted_leaks(five_seizures, cfg) -> No
     leaky = np.append(clean, straddler)  # one window that crosses into the test block
     found = _touching(train, leaky, timeline, LOW_FS, width, test.start_s, test.end_s)
     assert found.tolist() == [straddler]
+    # The window at the interictal cut overlaps the last training window.
+    val = rows_from_ranges(fold.val_rows)
+    assert _covered_by(train, val, train, clean, timeline, width).size == 0
+    cut_row = int(np.flatnonzero(train["t_start"] == fold.val_interictal_from_s)[0])
+    found = _covered_by(train, np.append(val, cut_row), train, clean, timeline, width)
+    assert found.tolist() == [cut_row]
 
 
 def test_no_fold_leaks_at_the_configured_rate(rng, make_timeline, cfg, params) -> None:
@@ -486,7 +722,7 @@ def test_no_fold_leaks_at_the_configured_rate(rng, make_timeline, cfg, params) -
         cases += 1
         train, stream = build_windows(timeline, flags, params, window_params, blocks)
         starts = [s.start_s for s in timeline.segments]
-        for fold in make_folds(train, stream, blocks, buffer_s):
+        for fold in _folds(train, stream, blocks, cfg, buffer_s, fs=fs):
             check_fold(fold, train, stream, blocks, starts, fs, window_params.window_samples)
             test = blocks[fold.test_block]
             for table, ranges in (

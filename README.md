@@ -11,7 +11,7 @@ Personalised seizure-prediction inference on a TUL PYNQ-Z2 (Zynq-7020). Four bip
 
 ## Status
 
-Phases 0 (repository bootstrap) and 1 (CHB-MIT data pipeline) are done. 16 of the 24 CHB-MIT cases meet the inclusion rules; [reports/phase1_data.md](reports/phase1_data.md) lists every case and the reason. Before Phase 2, open question O12 in [docs/decisions.md](docs/decisions.md) needs the user: with the current validation rule, many folds train or validate without interictal windows. CI has not run yet, because the repository has no GitHub remote. See [docs/progress.md](docs/progress.md).
+Phases 0 (repository bootstrap) and 1 (CHB-MIT data pipeline) are done. 16 of the 24 CHB-MIT cases meet the inclusion rules; [reports/phase1_data.md](reports/phase1_data.md) lists every case and the reason. Validation is the last 25% (by time) of each class in every training fold ([docs/decisions.md](docs/decisions.md), D26). Two identical folds of chb23 (loso_04 and the chronological fold) have no interictal data outside their test block; open question O13 proposes skipping them. CI has not run yet, because the repository has no GitHub remote. See [docs/progress.md](docs/progress.md).
 
 ## Quick start (host)
 

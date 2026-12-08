@@ -65,7 +65,7 @@ log = logging.getLogger(__name__)
 
 RECORDS_WITH_SEIZURES = "RECORDS-WITH-SEIZURES"
 DEFAULT_REPORT = Path("reports/phase1_data.md")
-VALIDATION_RULE = "latest_other_block"  # decision O2 (docs/decisions.md)
+VALIDATION_RULE = "per_class_tail"  # decision D26 (docs/decisions.md)
 
 
 class BuildError(RuntimeError):
@@ -163,7 +163,14 @@ def build_case(case: str, cfg: Config) -> CaseResult:
     folds = []
     leakage = "not applicable (case not included)"
     if inclusion.included:
-        folds = make_folds(train, stream, blocks, cfg.splits.boundary_buffer_min * 60.0)
+        folds = make_folds(
+            train,
+            stream,
+            blocks,
+            buffer_s=cfg.splits.boundary_buffer_min * 60.0,
+            val_fraction=cfg.splits.val_tail_fraction,
+            window_samples=cfg.data.window_samples,
+        )
         starts = [seg.start_s for seg in timeline.segments]
         for fold in folds:
             check_fold(fold, train, stream, blocks, starts, timeline.fs, cfg.data.window_samples)
@@ -181,6 +188,7 @@ def build_case(case: str, cfg: Config) -> CaseResult:
             "reasons": list(inclusion.reasons),
             "boundary_buffer_min": cfg.splits.boundary_buffer_min,
             "validation": VALIDATION_RULE,
+            "val_tail_fraction": cfg.splits.val_tail_fraction,
             "leakage_check": leakage,
             "class_counts": class_counts,
         },
@@ -346,9 +354,13 @@ def write_report(
         f"- Included: at least {lab.min_leading_seizures} scorable leading seizures, at least "
         f"{lab.min_interictal_h:g} interictal hours, and at most {lab.max_seizures_per_day:g} "
         "seizures per recorded day.",
-        f"- Folds: leave one scorable leading seizure out; validation is the latest other block; "
-        f"training and validation windows within {cfg.splits.boundary_buffer_min} min of the "
-        "test block are dropped. The chronological fold equals the last LOSO fold.",
+        f"- Folds: leave one scorable leading seizure out. Training and validation windows "
+        f"within {cfg.splits.boundary_buffer_min} min of the test block are dropped. "
+        f"Validation is the last {cfg.splits.val_tail_fraction:.0%} (by time) of each class "
+        "in the training fold: the latest seizures, each with all of its preictal windows, "
+        "and the latest interictal windows; the validation stream runs from that interictal "
+        "cut on. Validation windows that share a sample with a training window are dropped. "
+        "The chronological fold equals the last LOSO fold.",
         "",
         "## Cases",
         "",
@@ -384,9 +396,8 @@ def write_report(
         "## Windows and folds",
         "",
         "Train and validation windows per fold are medians over the LOSO folds, after the "
-        "boundary buffer. The validation block is the latest other block, which runs to the "
-        "end of the recording, so it often holds more windows than training. The last two "
-        "columns count LOSO folds whose training or validation windows lack a class.",
+        "boundary buffer. The last two columns count LOSO folds whose training or validation "
+        "windows lack a class.",
         "",
         "| Case | Usable h | Preictal h | Seizures/day | Blocks | Folds | Labelled windows "
         "| Eval windows | Train / fold | Val / fold | Leakage check | Train lacks a class "
@@ -412,7 +423,7 @@ def write_report(
         f"train without interictal windows and {missing['train', 'preictal']} without "
         f"preictal windows; {missing['val', 'interictal']} validate without interictal "
         f"windows and {missing['val', 'preictal']} without preictal windows. "
-        "See `docs/decisions.md` (O12).",
+        "See `docs/decisions.md` (D26).",
     ]
     lines += ["", "## Notes logged while building", ""]
     for r in results:

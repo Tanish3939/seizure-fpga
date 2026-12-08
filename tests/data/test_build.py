@@ -220,7 +220,8 @@ def test_download_then_build_data(release, tmp_path: Path, capsys) -> None:
     blocks, folds, meta = load_folds(processed / "chb01" / "folds.json")
     assert len(blocks) == 3
     assert [f.name for f in folds] == ["loso_00", "loso_01", "loso_02", "chronological"]
-    assert meta["included"] and meta["validation"] == "latest_other_block"
+    assert meta["included"] and meta["validation"] == "per_class_tail"
+    assert meta["val_tail_fraction"] == cfg.splits.val_tail_fraction
     assert meta["boundary_buffer_min"] == 1 and meta["leakage_check"] == "passed (4 folds)"
     assert meta["config_sha256"] == config_hash(cfg)
     assert set(meta["class_counts"]) == {f.name for f in folds}
@@ -246,7 +247,7 @@ def test_download_then_build_data(release, tmp_path: Path, capsys) -> None:
     assert (
         "Of the 9 LOSO folds of the included cases, 0 train without interictal windows and 0 "
         "without preictal windows; 0 validate without interictal windows and 0 without "
-        "preictal windows." in text
+        "preictal windows. See `docs/decisions.md` (D26)." in text
     )
     assert "| chb02 | 2 | 0.3 | 0 | 1 | 1 | 1 |" in text
     assert "1 scorable leading seizure(s), fewer than 3" in text

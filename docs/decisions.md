@@ -101,6 +101,8 @@ On 2026-12-07, before anything was downloaded, the user read the licence on the 
 
 ### D14. Validation set: the latest other block (O2)
 
+Superseded on 2026-12-07 by D26 (O12). Kept as the record of the first choice.
+
 The spec gives two rules. R2 says validation is "the last 25% (by time) of each training fold" (`splits.val_tail_fraction`). Task 1.7 says it is "the block whose leading seizure is latest among the others". On 2026-12-07 the user chose Task 1.7's rule.
 
 - LOSO fold i validates on block N-1, or on block N-2 when i = N-1 (blocks numbered from 0), and trains on the other blocks.
@@ -195,7 +197,7 @@ There is one fold per subject among the included cases. A subject is an entry of
 - Tests live in `tests/data/`, and synthetic summary snippets in `tests/fixtures/chbmit/`. The tests write their own small EDF files, so no binary fixture is committed.
 - CLI: `download` and `build-data` take `--cases chb01,chb02` and `--jobs N`, and `build-data` takes `--report PATH`. Without `--cases`, both use `data.cases`.
 - Beyond Task 1.8's table, the report adds:
-  - a second table with usable and preictal hours, blocks, folds, window counts, per-fold medians, the leakage result, and how many LOSO folds have training or validation windows of one class only (O12);
+  - a second table with usable and preictal hours, blocks, folds, window counts, per-fold medians, the leakage result, and how many LOSO folds have training or validation windows of one class only (D26);
   - the notes logged while building;
   - the dataset cross-checks.
 - `folds.json` also records each fold's preictal and interictal window counts for training and validation, and the interictal windows of its validation stream.
@@ -207,6 +209,34 @@ macOS writes a `._name` file next to each file it creates on an exFAT drive. Eve
 ### D25. Lint scope
 
 `pyproject.toml` excluded `"data"` from ruff. That pattern matches every directory named `data`, so `make lint` and the pre-commit hooks skipped `src/seizure/data/` and `tests/data/`. The patterns are now anchored at the repository root (`./data`, `./vectors`, `./results`), so all Phase 1 code is linted.
+
+### D26. Validation set: the last 25% of each class (R2), settling O12
+
+On 2026-12-07 the user settled O12 by choosing R2's rule, taken per class. It replaces D14's rule (the latest other block).
+
+- A fold's training fold is every block except the test block, less the boundary buffer (D21). Validation is the last `splits.val_tail_fraction` (25%) of it by time, for each class separately:
+  - Preictal: the latest ⌈0.25 k⌉ of the fold's k seizures, each with all of its preictal windows. A seizure is never split: its preictal windows overlap and are strongly correlated, so splitting one would put near-copies of training windows into validation and inflate validation AUC. Rounding up means validation always covers the last quarter, and training always keeps at least one seizure. In the included cases, folds validate on 1 seizure (45 LOSO folds), 2 (25) or 3 (10).
+  - Interictal: the latest ⌈0.25 n⌉ of the fold's n interictal windows. The start of the first of them is the fold's interictal cut (`val_interictal_from_s` in `folds.json`). Interictal windows that start earlier train.
+  - The validation stream, which Phase 2 uses to set thresholds, is the evaluation stream from the interictal cut on, within the training fold.
+  - A validation window, labelled or in the stream, that shares a sample with a training window is dropped. In practice this drops the one window at the interictal cut, plus stream windows inside the preictal span of any training seizure that comes after the cut.
+- Leave-one-seizure-out also covers windows labelled preictal for the test seizure that lie outside its block. This can happen only if the leading gap is shorter than SPH + SOP, so never with the default config. Such windows neither train nor validate.
+- `check_fold` runs on every fold in `build-data`. It now also checks four things:
+  - validation shares no sample with training;
+  - the validation seizures' preictal windows all follow the training ones;
+  - interictal validation windows start at or after the cut, and training ones before it;
+  - no training or validation window is preictal for the test seizure.
+- The property test rebuilds every fold of 40 random cases from these rules with independent code and compares the results.
+- The chronological fold still tests on the last block under the same rule, so it is still identical to the last LOSO fold.
+- Config and file format:
+  - `splits.val_tail_fraction` is now used.
+  - The comments on it and on `train.early_stop_patience` ("on validation-tail AUC") are back to the spec's wording.
+  - `folds.json` is now version 2: `val_blocks` is replaced by `val_seizures` and `val_interictal_from_s`.
+- Effect on the 80 LOSO folds of the 16 included cases (old rule → new rule):
+  - Folds that train with no interictal window: 13 → 1.
+  - Folds that validate with no interictal window: 30 → 1.
+  - Folds with no preictal window: 0 → 0.
+  - The fold left is chb23 loso_04, and the chronological fold identical to it. All 51,180 of chb23's interictal training windows lie in its last block (from 12.4 h to 46.9 h), which is that fold's test block, so no validation rule can give it interictal data (O13).
+  - Folds whose validation stream holds under 1 interictal hour, where Task 2.1 falls back to training-fold interictal scores: 32 → 7. The median is 3.8 h.
 
 ## Open questions
 
@@ -224,6 +254,6 @@ I found these while transcribing the spec. CLAUDE.md says not to change contract
 | O9 | 9 | `board/` layout: the layout lists `driver.py`, `verify.py` and `benchmark.py`, but Phases 9–11 use `board/driver/seizure_accel.py`, `board/verify/{run_vectors,replay_stream}.py`, `board/benchmark/bench.py` and `board/demo/run_demo.py`. `_golden` lists `filter.py` (the module is `filter_fixed.py`) and also needs `fixed.py` and `alarms.py`. Register offsets come from `ip.register_map` in H1 but from generated constants in Task 9.2. The golden model's optional numba import clashes with R11 on the board. "Unpack output as H4" in Task 9.2 probably means H2. |
 | O10 | 9 | Does `make deploy` use rsync over SSH (Toolchain) or scp (Task 9.1)? |
 | O11 | 10 | The benchmark covers "1, 2, 4 and 8" channels, but H1 allows 2, 4, 6 and 8. The C baseline file is `cnn_int8.c` in the layout but `cnn_int.c` in Task 10.1. Task 10.4 says `channels.selected`, but the key is `data.channels`. |
-| O12 | 2, 4 | With validation on the latest other block (D14), many LOSO folds lack a class. Of the 80 LOSO folds of the 16 included cases, 13 train with no interictal window and 30 validate with no interictal window, so their validation AUC is undefined. Phase 2 falls back to training-fold interictal scores for thresholds when validation has under 1 interictal hour, but 13 folds have none there either, and Phase 4 cannot train on one class. Options: keep the rule and skip or merge such folds; use R2's tail, the last 25% by time of each training fold, taken per class so both classes appear; or validate on the latest other block that holds interictal windows. Decide before Phase 2. |
+| O13 | 2, 4 | chb23 loso_04 and chb23's chronological fold, which is identical to it, have no interictal window outside their test block (the last block), so they can neither train nor validate on interictal data (D26). Proposal: skip both in per-patient training and evaluation, and list them as skipped in the results. |
 
-Settled: O2, the validation set, on 2026-12-07 (D14).
+Settled on 2026-12-07: O2, the validation set (D14), and then O12, folds that lack a class, which replaced that rule (D26).
