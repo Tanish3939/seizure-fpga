@@ -322,6 +322,17 @@ The default config leaves the test off.
 - **Seeding.** The generator is seeded from the config seed and the case name, so the result does not depend on `--jobs`.
 - **Verdict.** LOSO and chronological are checked separately, over patient × repetition trials. A scheme passes unless a one-sided exact binomial test finds its share above alpha, at level alpha. The report also gives a two-sided exact 95% interval.
 
+### D36. Evaluation protocol confirmed (HUMAN)
+
+On 2026-12-07 the user read `reports/phase2_baseline.md` and confirmed the evaluation protocol as built (D27–D35). That covers five points raised with the report:
+- the threshold targets 0.15 false alarms per validation interictal hour, while the baseline reaches 0.88 per hour on test data;
+- 10 folds choose their threshold on training-fold interictal scores, because validation held under 1 interictal hour;
+- smoothing restarts after every recording gap and at the start of each test block;
+- time in warning counts recorded test time only (D30);
+- the chronological fold repeats the last LOSO fold.
+
+Models may now be trained against this harness (Phase 4).
+
 ## Open questions
 
 I found these while transcribing the spec. CLAUDE.md says not to change contracts silently, so nothing here has been changed. Each one is to be raised when its phase starts.
