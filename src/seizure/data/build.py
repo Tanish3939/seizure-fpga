@@ -51,6 +51,7 @@ from seizure.data.splits import (
     Fold,
     check_fold,
     cross_patient_folds,
+    fold_class_counts,
     make_blocks,
     make_folds,
     save_folds,
@@ -95,6 +96,8 @@ class CaseResult:
     n_eval_windows: int
     median_train_windows: float  # per LOSO fold; 0 when the case has no folds
     median_val_windows: float
+    loso_train_missing: dict[str, int]  # LOSO folds whose training set lacks each class
+    loso_val_missing: dict[str, int]  # LOSO folds whose validation set lacks each class
     notes: tuple[str, ...]
 
 
@@ -165,6 +168,8 @@ def build_case(case: str, cfg: Config) -> CaseResult:
         for fold in folds:
             check_fold(fold, train, stream, blocks, starts, timeline.fs, cfg.data.window_samples)
         leakage = f"passed ({len(folds)} folds)"
+    class_counts = {fold.name: fold_class_counts(fold, train, stream) for fold in folds}
+    loso_counts = [class_counts[f.name] for f in folds if f.scheme == "loso"]
     save_folds(
         processed / "folds.json",
         case,
@@ -177,6 +182,7 @@ def build_case(case: str, cfg: Config) -> CaseResult:
             "boundary_buffer_min": cfg.splits.boundary_buffer_min,
             "validation": VALIDATION_RULE,
             "leakage_check": leakage,
+            "class_counts": class_counts,
         },
     )
     return CaseResult(
@@ -200,6 +206,8 @@ def build_case(case: str, cfg: Config) -> CaseResult:
         n_eval_windows=int(stream.size),
         median_train_windows=_median_rows(folds, "train_rows"),
         median_val_windows=_median_rows(folds, "val_rows"),
+        loso_train_missing=_missing_classes(loso_counts, "train"),
+        loso_val_missing=_missing_classes(loso_counts, "val"),
         notes=timeline.notes,
     )
 
@@ -377,18 +385,35 @@ def write_report(
         "",
         "Train and validation windows per fold are medians over the LOSO folds, after the "
         "boundary buffer. The validation block is the latest other block, which runs to the "
-        "end of the recording, so it often holds more windows than training.",
+        "end of the recording, so it often holds more windows than training. The last two "
+        "columns count LOSO folds whose training or validation windows lack a class.",
         "",
         "| Case | Usable h | Preictal h | Seizures/day | Blocks | Folds | Labelled windows "
-        "| Eval windows | Train / fold | Val / fold | Leakage check |",
-        "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|---|",
+        "| Eval windows | Train / fold | Val / fold | Leakage check | Train lacks a class "
+        "| Val lacks a class |",
+        "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|---|--:|--:|",
     ]
     for r in results:
         lines.append(
             f"| {r.case} | {r.usable_h:.1f} | {r.preictal_h:.2f} | {r.seizures_per_day:.1f} | "
             f"{r.n_blocks} | {r.n_folds} | {r.n_train_windows:,} | {r.n_eval_windows:,} | "
-            f"{r.median_train_windows:,.0f} | {r.median_val_windows:,.0f} | {r.leakage_check} |"
+            f"{r.median_train_windows:,.0f} | {r.median_val_windows:,.0f} | {r.leakage_check} | "
+            f"{sum(r.loso_train_missing.values())} | {sum(r.loso_val_missing.values())} |"
         )
+    n_loso = sum(r.n_blocks for r in included)
+    missing = {
+        (role, label): sum(getattr(r, f"loso_{role}_missing")[label] for r in included)
+        for role in ("train", "val")
+        for label in ("preictal", "interictal")
+    }
+    lines += [
+        "",
+        f"Of the {n_loso} LOSO folds of the included cases, {missing['train', 'interictal']} "
+        f"train without interictal windows and {missing['train', 'preictal']} without "
+        f"preictal windows; {missing['val', 'interictal']} validate without interictal "
+        f"windows and {missing['val', 'preictal']} without preictal windows. "
+        "See `docs/decisions.md` (O12).",
+    ]
     lines += ["", "## Notes logged while building", ""]
     for r in results:
         for note in r.notes:
@@ -451,6 +476,14 @@ def _records_with_seizures(raw_dir: Path, case: str) -> set[str]:
 def _annotated_files(raw_dir: Path, case: str) -> set[str]:
     """EDF names that RECORDS-WITH-SEIZURES or a ``.seizures`` file marks as holding seizures."""
     return _seizure_files(raw_dir, case) | _records_with_seizures(raw_dir, case)
+
+
+def _missing_classes(counts: Sequence[dict[str, int]], role: str) -> dict[str, int]:
+    """How many folds have no ``role`` (train or val) windows of each class."""
+    return {
+        label: sum(1 for c in counts if c[f"{role}_{label}"] == 0)
+        for label in ("preictal", "interictal")
+    }
 
 
 def _median_rows(folds: Sequence[Fold], field: str) -> float:

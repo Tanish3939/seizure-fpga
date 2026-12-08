@@ -185,6 +185,9 @@ def test_download_then_build_data(release, tmp_path: Path, capsys) -> None:
     assert chb01["recorded_h"] == pytest.approx(5 * FILE_S / 3600)
     assert chb01["n_blocks"] == 3 and chb01["n_folds"] == 4
     assert chb01["leakage_check"] == "passed (4 folds)"
+    for case in INCLUDED:  # every block holds interictal and preictal windows here
+        assert rows[case]["loso_train_missing"] == {"preictal": 0, "interictal": 0}
+        assert rows[case]["loso_val_missing"] == {"preictal": 0, "interictal": 0}
     chb02 = rows["chb02"]
     assert not chb02["included"]
     assert chb02["reasons"] == ["1 scorable leading seizure(s), fewer than 3"]
@@ -220,6 +223,8 @@ def test_download_then_build_data(release, tmp_path: Path, capsys) -> None:
     assert meta["included"] and meta["validation"] == "latest_other_block"
     assert meta["boundary_buffer_min"] == 1 and meta["leakage_check"] == "passed (4 folds)"
     assert meta["config_sha256"] == config_hash(cfg)
+    assert set(meta["class_counts"]) == {f.name for f in folds}
+    assert all(c["train_preictal"] > 0 for c in meta["class_counts"].values())
     starts = [s.start_s for s in tl01.segments]
     for fold in folds:
         check_fold(fold, train, stream, blocks, starts, FS, cfg.data.window_samples)
@@ -238,6 +243,11 @@ def test_download_then_build_data(release, tmp_path: Path, capsys) -> None:
     assert "Research demonstrator, not a medical device" in text
     assert "**3 of 4 cases included.**" in text
     assert "passed on all 12 folds" in text
+    assert (
+        "Of the 9 LOSO folds of the included cases, 0 train without interictal windows and 0 "
+        "without preictal windows; 0 validate without interictal windows and 0 without "
+        "preictal windows." in text
+    )
     assert "| chb02 | 2 | 0.3 | 0 | 1 | 1 | 1 |" in text
     assert "1 scorable leading seizure(s), fewer than 3" in text
     assert "chb01_05.edf (F8-T8)" in text

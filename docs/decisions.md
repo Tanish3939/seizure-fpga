@@ -109,6 +109,7 @@ The spec gives two rules. R2 says validation is "the last 25% (by time) of each 
 - Consequences for later phases:
   - The last block usually runs to the end of the recording, so in N-1 of the N LOSO folds the validation block is large, often larger than the training set. The Phase 1 report gives the median training and validation windows per fold for every case.
   - The chronological fold (the spec's "train on blocks 1…N-2, validate on N-1, test on N") is identical to the last LOSO fold. It is kept as its own entry because the spec names it.
+  - Many folds lack a class. Interictal windows (at least 4 h from any seizure) gather in a few long blocks, often the last one, so validation on that block can take all of a case's interictal data. The `make data` run found that, of the 80 LOSO folds of the included cases, 13 train with no interictal window and 30 validate with no interictal window. The report counts these per case. This is open question O12, for the user before Phase 2.
 
 ### D15. How the leakage property test runs
 
@@ -171,7 +172,7 @@ A summary start more than 2 s from the header is logged with the difference. The
 ### D21. Blocks and folds (Task 1.7)
 
 - Only scorable leading seizures make blocks. Each cut starts at the midpoint of the seizure-free interval between two of them, from the earlier one's offset to the later one's onset. Two limits apply:
-  - The cut moves earlier if needed, so the later seizure's preictal span lies wholly in its own block. chb01 needs this: a 34-minute gap puts the plain midpoint inside the next preictal span.
+  - The cut moves earlier if needed, so the later seizure's preictal span lies wholly in its own block. chb01 needs this for two of its six cuts: gaps of 34 and 47.5 minutes put the plain midpoint inside the next preictal span.
   - It never moves earlier than the earlier seizure's offset.
 - The first block starts at the case's first sample, and the last block ends with its last file.
 - A window belongs to a block only if the block wholly contains it. Windows that straddle a cut get `block_id` -1 and are never used.
@@ -194,9 +195,10 @@ There is one fold per subject among the included cases. A subject is an entry of
 - Tests live in `tests/data/`, and synthetic summary snippets in `tests/fixtures/chbmit/`. The tests write their own small EDF files, so no binary fixture is committed.
 - CLI: `download` and `build-data` take `--cases chb01,chb02` and `--jobs N`, and `build-data` takes `--report PATH`. Without `--cases`, both use `data.cases`.
 - Beyond Task 1.8's table, the report adds:
-  - a second table with usable and preictal hours, blocks, folds, window counts, per-fold medians and the leakage result;
+  - a second table with usable and preictal hours, blocks, folds, window counts, per-fold medians, the leakage result, and how many LOSO folds have training or validation windows of one class only (O12);
   - the notes logged while building;
   - the dataset cross-checks.
+- `folds.json` also records each fold's preictal and interictal window counts for training and validation, and the interictal windows of its validation stream.
 
 ### D24. macOS companion files on the exFAT drive
 
@@ -222,5 +224,6 @@ I found these while transcribing the spec. CLAUDE.md says not to change contract
 | O9 | 9 | `board/` layout: the layout lists `driver.py`, `verify.py` and `benchmark.py`, but Phases 9–11 use `board/driver/seizure_accel.py`, `board/verify/{run_vectors,replay_stream}.py`, `board/benchmark/bench.py` and `board/demo/run_demo.py`. `_golden` lists `filter.py` (the module is `filter_fixed.py`) and also needs `fixed.py` and `alarms.py`. Register offsets come from `ip.register_map` in H1 but from generated constants in Task 9.2. The golden model's optional numba import clashes with R11 on the board. "Unpack output as H4" in Task 9.2 probably means H2. |
 | O10 | 9 | Does `make deploy` use rsync over SSH (Toolchain) or scp (Task 9.1)? |
 | O11 | 10 | The benchmark covers "1, 2, 4 and 8" channels, but H1 allows 2, 4, 6 and 8. The C baseline file is `cnn_int8.c` in the layout but `cnn_int.c` in Task 10.1. Task 10.4 says `channels.selected`, but the key is `data.channels`. |
+| O12 | 2, 4 | With validation on the latest other block (D14), many LOSO folds lack a class. Of the 80 LOSO folds of the 16 included cases, 13 train with no interictal window and 30 validate with no interictal window, so their validation AUC is undefined. Phase 2 falls back to training-fold interictal scores for thresholds when validation has under 1 interictal hour, but 13 folds have none there either, and Phase 4 cannot train on one class. Options: keep the rule and skip or merge such folds; use R2's tail, the last 25% by time of each training fold, taken per class so both classes appear; or validate on the latest other block that holds interictal windows. Decide before Phase 2. |
 
 Settled: O2, the validation set, on 2026-12-07 (D14).

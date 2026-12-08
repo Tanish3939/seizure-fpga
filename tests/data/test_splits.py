@@ -28,6 +28,7 @@ from seizure.data.splits import (
     assign_blocks,
     check_fold,
     cross_patient_folds,
+    fold_class_counts,
     load_folds,
     make_blocks,
     make_folds,
@@ -201,6 +202,26 @@ def test_folds_need_three_blocks(five_seizures) -> None:
     assert MIN_BLOCKS == 3
     with pytest.raises(SplitError, match="at least 3"):
         make_folds(train, stream, blocks[:2], buffer_s=0.0)
+
+
+def test_fold_class_counts(five_seizures) -> None:
+    _, blocks, train, stream = five_seizures
+    fold = make_folds(train, stream, blocks, buffer_s=0.0)[0]
+    counts = fold_class_counts(fold, train, stream)
+    tr = train["label"][rows_from_ranges(fold.train_rows)]
+    va = train["label"][rows_from_ranges(fold.val_rows)]
+    vs = stream["label"][rows_from_ranges(fold.val_stream_rows)]
+    assert counts == {
+        "train_preictal": int((tr == 1).sum()),
+        "train_interictal": int((tr == 0).sum()),
+        "val_preictal": int((va == 1).sum()),
+        "val_interictal": int((va == 0).sum()),
+        "val_stream_interictal": int((vs == 0).sum()),
+    }
+    assert min(counts.values()) > 0
+    preictal = np.flatnonzero((train["label"] == 1) & (train["block_id"] == fold.val_blocks[0]))
+    one_class = replace(fold, val_rows=((int(preictal[0]), int(preictal[-1]) + 1),))
+    assert fold_class_counts(one_class, train, stream)["val_interictal"] == 0
 
 
 def test_rows_from_ranges() -> None:

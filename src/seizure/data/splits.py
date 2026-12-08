@@ -39,7 +39,7 @@ from pathlib import Path
 
 import numpy as np
 
-from seizure.data.labels import LabelParams
+from seizure.data.labels import INTERICTAL, PREICTAL, LabelParams
 from seizure.data.timeline import Seizure
 
 __all__ = [
@@ -51,6 +51,7 @@ __all__ = [
     "assign_blocks",
     "check_fold",
     "cross_patient_folds",
+    "fold_class_counts",
     "load_folds",
     "make_blocks",
     "make_folds",
@@ -170,6 +171,23 @@ def make_folds(
             )
         )
     return folds
+
+
+def fold_class_counts(
+    fold: Fold, train_windows: np.ndarray, eval_stream: np.ndarray
+) -> dict[str, int]:
+    """Preictal and interictal windows in a fold's training and validation sets, and the
+    interictal windows of its validation stream."""
+    train = train_windows["label"][rows_from_ranges(fold.train_rows)]
+    val = train_windows["label"][rows_from_ranges(fold.val_rows)]
+    stream = eval_stream["label"][rows_from_ranges(fold.val_stream_rows)]
+    return {
+        "train_preictal": int(np.count_nonzero(train == PREICTAL)),
+        "train_interictal": int(np.count_nonzero(train == INTERICTAL)),
+        "val_preictal": int(np.count_nonzero(val == PREICTAL)),
+        "val_interictal": int(np.count_nonzero(val == INTERICTAL)),
+        "val_stream_interictal": int(np.count_nonzero(stream == INTERICTAL)),
+    }
 
 
 def rows_from_ranges(ranges: Ranges) -> np.ndarray:
