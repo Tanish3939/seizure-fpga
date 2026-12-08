@@ -9,6 +9,7 @@ Each phase's task list is copied here when the phase starts and ticked as work l
 | 0 | 2026-12-07 | `b3e8704` | `make setup && make test` on a fresh `git clone` (macOS arm64) | Passed: 280 tests, exit 0. CI not run yet: the repository has no GitHub remote (HUMAN). |
 | 1 | 2026-12-07 | `5bf67a0` | `make data CONFIG=configs/experiments/external_data.yaml` (data on the SU700 drive, decisions D2), then `make test` (macOS arm64) | Passed: all 24 cases built in 72 s with the download already verified, 16 included, leakage check passed on all 96 folds; 442 tests passed, exit 0. Open for the user before Phase 2: O12, folds whose training or validation set lacks a class. CI not run yet (D12). |
 | 1 | 2026-12-07 | `a02501f` | `make data CONFIG=configs/experiments/external_data.yaml`, then `make test` (macOS arm64) | Re-run after O12 was settled by validating on the last 25% of each class (decisions D26). Passed: `make data` took 7 s with the download already verified and the raw caches reused; 24 cases built, 16 included, leakage check passed on all 96 folds. Of the 80 LOSO folds, 1 (chb23 loso_04) lacks interictal windows, down from 42 folds lacking a class; open question O13 proposes skipping it. 446 tests passed, exit 0. CI not run yet (D12). |
+| 2 | 2026-12-07 | `e1750c1` | `make baseline CONFIG=configs/experiments/external_data.yaml`, then `make test` (macOS arm64) | Passed: the 16 included cases ran in 1 min 39 s. 94 folds were evaluated and 2 skipped: chb23 loso_04 and the chronological fold identical to it (decisions D28). 10 folds chose their threshold on training-fold interictal scores (Task 2.1). Random-score check passed: 1.44% of 3,200 LOSO and 0.67% of 3,000 chronological patient × repetition trials were called above chance, at α = 0.05. Baseline: 0 of 16 patients above chance (LOSO), median sensitivity 0.29, median FPR/h 0.88, median TiW 39.4%. 546 tests passed, exit 0. Open: the HUMAN review of the evaluation protocol in `reports/phase2_baseline.md`. CI not run yet (D12). |
 
 ## Phase 0: Repository bootstrap
 
@@ -66,8 +67,8 @@ Gate: `make baseline` generates `reports/phase2_baseline.md`; alarm, event and c
 - [x] 2.3 Chance comparison (`eval/chance.py`, Snyder et al. 2008): λ, chance sensitivity, one-sided binomial p, IoC; the paper's worked example as a test; a seizure-time surrogate test when `evaluation.surrogates > 0`
 - [x] 2.4 Aggregation and reports (`eval/metrics.py`, `eval/report.py`): per patient, pool the LOSO test blocks; across patients, the number above chance at α = 0.05 and the median sensitivity, FPR/h and TiW, with window AUC in a secondary column; the same for the chronological fold; every results JSON records config hash, git commit, seed and per-fold thresholds (R12)
 - [x] 2.5 Baseline (`features/bandpower.py`, `train/baseline.py`): log band power from Welch's method on the mean-removed raw window, in 0.5–4, 4–8, 8–13, 13–30 and 30–40 Hz (20 features for 4 channels); logistic regression with `class_weight="balanced"`, standardised with training-fold statistics only (R3), scored by `decision_function`; every included patient through LOSO and chronological folds with the full alarm pipeline
-- [ ] 2.6 Harness calibration check: random-noise scores through the whole pipeline on every patient and fold, 200 times; the fraction of patients called significant at α = 0.05 is at most about 5%; recorded in the report
-- [ ] Deliverable: `reports/phase2_baseline.md` with the per-patient table, the cross-patient summary, the chronological results and the random-score check
+- [x] 2.6 Harness calibration check: random-noise scores through the whole pipeline on every patient and fold, 200 times; the fraction of patients called significant at α = 0.05 is at most about 5%; recorded in the report
+- [x] Deliverable: `reports/phase2_baseline.md` with the per-patient table, the cross-patient summary, the chronological results and the random-score check
 
 Required tests:
 
@@ -75,8 +76,8 @@ Required tests:
 
 Gate checks:
 
-- [ ] `make baseline` generates `reports/phase2_baseline.md`
-- [ ] Alarm, event and chance tests pass, including the Snyder worked example
-- [ ] The random-score check passes
-- [ ] `make test` passes
+- [x] `make baseline` generates `reports/phase2_baseline.md`
+- [x] Alarm, event and chance tests pass, including the Snyder worked example
+- [x] The random-score check passes
+- [x] `make test` passes
 - [ ] HUMAN: the user reads `reports/phase2_baseline.md` and confirms the evaluation protocol before any model is trained

@@ -11,7 +11,7 @@ Personalised seizure-prediction inference on a TUL PYNQ-Z2 (Zynq-7020). Four bip
 
 ## Status
 
-Phases 0 (repository bootstrap) and 1 (CHB-MIT data pipeline) are done. 16 of the 24 CHB-MIT cases meet the inclusion rules; [reports/phase1_data.md](reports/phase1_data.md) lists every case and the reason. Validation is the last 25% (by time) of each class in every training fold ([docs/decisions.md](docs/decisions.md), D26). Two identical folds of chb23 (loso_04 and the chronological fold) have no interictal data outside their test block; open question O13 proposes skipping them. CI has not run yet, because the repository has no GitHub remote. See [docs/progress.md](docs/progress.md).
+Phases 0 (repository bootstrap), 1 (CHB-MIT data pipeline) and 2 (evaluation harness and baseline) have passed their gates. 16 of the 24 CHB-MIT cases meet the inclusion rules; [reports/phase1_data.md](reports/phase1_data.md) lists every case and the reason. Validation is the last 25% (by time) of each class in every training fold ([docs/decisions.md](docs/decisions.md), D26). [reports/phase2_baseline.md](reports/phase2_baseline.md) sets out the evaluation protocol and the band-power baseline that later models must beat. No patient is above chance with the baseline, and the harness calls random scores above chance in under 5% of trials, as it should. Two identical chb23 folds cannot train and are skipped (D28). Before any model is trained, the user must confirm the evaluation protocol (a HUMAN step). CI has not run yet, because the repository has no GitHub remote. See [docs/progress.md](docs/progress.md).
 
 ## Quick start (host)
 
