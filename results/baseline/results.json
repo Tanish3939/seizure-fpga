@@ -1,8 +1,8 @@
 {
  "config_sha256": "b47a15e91eec8611a83ef668bb41524130d8bb7cc7f91ded952bb80c08455bb1",
- "git_commit": "db2907840499-dirty",
+ "git_commit": "be71cea4b66c-dirty",
  "seed": 1234,
- "generated_utc": "2026-12-08T02:33:13+00:00",
+ "generated_utc": "2026-12-08T02:46:11+00:00",
  "note": "Research demonstrator, not a medical device.",
  "protocol": {
   "eval_hop_s": 2.0,
