@@ -13,6 +13,7 @@ Each phase's task list is copied here when the phase starts and ticked as work l
 | 1 | 2026-12-07 | `be71cea` | `make data CONFIG=configs/experiments/external_data.yaml` (macOS arm64) | Re-run with the `settled` flag: windows that start in the first 30 s of a file leave every fold (decisions D38). Passed: 24 cases built in 7 s with the raw caches reused, 16 included as before, leakage check passed on all 96 folds. CI not run yet (D12). |
 | 2 | 2026-12-07 | `40e5356` | `make baseline CONFIG=configs/experiments/external_data.yaml` (macOS arm64) | Re-run on settled windows (D38). Passed: random-score check 0.91% of LOSO and 0.57% of chronological trials called above chance. LOSO: 0 of 16 patients above chance, median sensitivity 0.29, median FPR/h 0.88, median TiW 39.1% (was 39.4%). Chronological median sensitivity 0.00 (was 1.00): chb01's last seizure is no longer predicted. 11 folds use the training-fold threshold fallback (was 10). CI not run yet (D12). |
 | 3 | 2026-12-07 | `40e5356` | `make filter-golden CONFIG=configs/experiments/external_data.yaml`, then `make test` (macOS arm64) | Passed: 16 cases, 465 files, 763.2 h filtered into the int16 cache. SNR 83.1 dB against float64 (target 80; 83.1 dB with the 50 Hz set). Largest passband difference +0.50 mdB. Worst-case state 2^32.32, below the 2^37 check (D37). Input shifts 2 to 5. 739 tests passed, exit 0. CI not run yet (D12). |
+| 0 | 2026-12-07 | `bc23f54` | GitHub Actions `ci` workflow on push (ubuntu-22.04: `uv sync --locked`, then `make test`) | Passed on the first push to the private GitHub repository, as the user saw on the repository's Actions page (Claude cannot open the private page). This closes Phase 0's last gate check (decisions D12). |
 
 ## Phase 0: Repository bootstrap
 
@@ -34,7 +35,7 @@ Gate checks:
 - [x] `make setup && make test` on a clean clone (`b3e8704`, 280 passed)
 - [x] `load_config('configs/default.yaml')` round-trips (`tests/test_config.py::test_round_trip`)
 - [x] Unknown keys raise (`tests/test_config.py`, unknown-key tests)
-- [ ] CI green: needs the repository pushed to GitHub (HUMAN). Phase 1 started with this check open, by the user's choice (decisions D12).
+- [x] CI green: the `ci` workflow passed on GitHub Actions at `bc23f54`, the first push to the private GitHub repository (2026-12-07). Phases 1 to 3 ran before this check passed, by the user's choice (decisions D12).
 
 ## Phase 1: CHB-MIT data pipeline
 

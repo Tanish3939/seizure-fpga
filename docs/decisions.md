@@ -95,6 +95,8 @@ As a result, `--set model.variant=v0` on its own is rejected, with a message poi
 
 CLAUDE.md says not to start a phase before the previous phase's acceptance tests pass. Phase 0's gate is met except "CI is green", which needs the repository pushed to GitHub (HUMAN; there is no remote yet). On 2026-12-07 the user chose to go on with Phase 1 and log the exception. The CI check stays unticked in `docs/progress.md` until the workflow passes.
 
+Outcome: on 2026-12-07 the repository was pushed to a private GitHub repository, and the `ci` workflow passed on its first run, at `bc23f54`. The user checked the result on the repository's Actions page. The check is now ticked, which completes Phase 0's gate; Phases 1 to 3 ran while it was open.
+
 ### D13. CHB-MIT licence (HUMAN)
 
 On 2026-12-07, before anything was downloaded, the user read the licence on the PhysioNet page of the CHB-MIT Scalp EEG Database v1.0.0 (Open Data Commons Attribution License v1.0) and accepted it. The citations are in the README, and the Phase 1 report names the licence. Siena's licence is a separate HUMAN step in Phase 10.
