@@ -8,6 +8,7 @@ Each phase's task list is copied here when the phase starts and ticked as work l
 |---|---|---|---|---|
 | 0 | 2026-12-07 | `b3e8704` | `make setup && make test` on a fresh `git clone` (macOS arm64) | Passed: 280 tests, exit 0. CI not run yet: the repository has no GitHub remote (HUMAN). |
 | 1 | 2026-12-07 | `5bf67a0` | `make data CONFIG=configs/experiments/external_data.yaml` (data on the SU700 drive, decisions D2), then `make test` (macOS arm64) | Passed: all 24 cases built in 72 s with the download already verified, 16 included, leakage check passed on all 96 folds; 442 tests passed, exit 0. Open for the user before Phase 2: O12, folds whose training or validation set lacks a class. CI not run yet (D12). |
+| 1 | 2026-12-07 | `a02501f` | `make data CONFIG=configs/experiments/external_data.yaml`, then `make test` (macOS arm64) | Re-run after O12 was settled by validating on the last 25% of each class (decisions D26). Passed: `make data` took 7 s with the download already verified and the raw caches reused; 24 cases built, 16 included, leakage check passed on all 96 folds. Of the 80 LOSO folds, 1 (chb23 loso_04) lacks interictal windows, down from 42 folds lacking a class; open question O13 proposes skipping it. 446 tests passed, exit 0. CI not run yet (D12). |
 
 ## Phase 0: Repository bootstrap
 
