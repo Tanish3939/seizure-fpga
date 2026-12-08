@@ -376,13 +376,15 @@ def _train_and_score(
         },
         out / "model.pt",
     )
-    np.savez(
+    # The network computes in float32, so its scores are float32 values: storing them as
+    # float32 loses nothing and halves the file (the Mac running Phase 4 is short of disk).
+    np.savez_compressed(
         out / "scores.npz",
         stream_rows=rows,
-        stream_scores=stream_scores,
+        stream_scores=_as_float32(stream_scores),
         val_rows=val_ds.rows,
-        val_labels=val_ds.labels,
-        val_scores=result.val_scores,
+        val_labels=val_ds.labels.astype(np.int8),
+        val_scores=_as_float32(result.val_scores),
     )
     summary = {
         "case": task.case,
@@ -404,6 +406,14 @@ def _train_and_score(
         "threads": 1,
     }
     return summary, rows, stream_scores
+
+
+def _as_float32(scores: np.ndarray) -> np.ndarray:
+    """``scores`` as float32, checked to be exact."""
+    narrow = scores.astype(np.float32)
+    if not np.array_equal(narrow.astype(np.float64), scores, equal_nan=True):
+        raise TrainError("scores are not float32 values; they cannot be stored as float32")
+    return narrow
 
 
 def _class_counts(labels: np.ndarray) -> dict[str, int]:
@@ -430,7 +440,7 @@ def _load_done(
         return None
     try:
         with np.load(out / "scores.npz", allow_pickle=False) as saved:
-            rows, scores = saved["stream_rows"], saved["stream_scores"]
+            rows, scores = saved["stream_rows"], saved["stream_scores"].astype(np.float64)
     except (OSError, KeyError, ValueError):
         return None
     keys = (

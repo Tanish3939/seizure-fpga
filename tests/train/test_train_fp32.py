@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 import torch
 import torch.nn.functional as F
+from sklearn.metrics import roc_auc_score
 
 from seizure.cli import EXIT_FAILED, main
 from seizure.config import config_hash
@@ -97,6 +98,12 @@ def test_outputs_of_each_trained_fold(filtered, trained) -> None:
         model.load_state_dict(saved["state_dict"])
         with np.load(out / "scores.npz") as scores:
             assert np.all(np.isfinite(scores["stream_scores"]))
+            # Stored as float32 (the network's own precision) to save disk.
+            assert scores["stream_scores"].dtype == scores["val_scores"].dtype == np.float32
+            assert scores["val_rows"].size == scores["val_scores"].size
+            # The kept epoch's validation scores give the recorded validation AUC.
+            positive = scores["val_labels"] == 1
+            assert roc_auc_score(positive, scores["val_scores"]) == pytest.approx(f["val_auc"])
 
 
 def test_the_chronological_fold_reuses_the_last_loso_model(trained) -> None:

@@ -435,7 +435,7 @@ On 2026-12-08 the user settled O5. The Task 4.2 test counts the weights and bias
 - **Outputs.** Each trained fold writes `<results>/fp32/<variant>/<case>/fold_<i>/`, where i is its test block:
   - `model.pt`: the weights and the fold's metadata;
   - `metrics.json`: provenance, seeds, class counts, the training history and the evaluations;
-  - `scores.npz`: the scored stream rows and the validation scores.
+  - `scores.npz`: the scored stream rows and the validation scores, compressed. The scores are stored as float32, the precision the network computes in, so nothing is lost; this Mac's disk has about 1 GB free.
 
   `<results>/fp32/<variant>/results.json` collects the run. As for every result, only the JSON files are committed.
 - **Chronological fold.** It has the same training, validation and stream rows, test block and input shift as the patient's last LOSO fold. One model is trained for both and evaluated under each name, and the results list the chronological fold as `trained_as` that LOSO fold. A fold that cannot train is skipped and listed (D28).
