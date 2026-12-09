@@ -59,7 +59,7 @@ train-report: ## [Phase 4] Choose the variant on validation data, then write the
 	$(SEIZURE) train-report $(CFG_ARGS) $(foreach r,$(TRAIN_RUNS),--run $(r))
 
 quant: ## [Phase 5] Run QAT, export INT8 profiles, write the quantisation report
-	$(SEIZURE) quant $(CFG_ARGS)
+	$(SEIZURE) quant $(CFG_ARGS) $(JOBS_ARGS)
 
 vectors: ## [Phase 5] Write golden test vectors for HLS and the board
 	$(SEIZURE) vectors $(CFG_ARGS)
