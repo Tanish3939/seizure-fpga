@@ -1,0 +1,191 @@
+{
+ "config_sha256": "b47a15e91eec8611a83ef668bb41524130d8bb7cc7f91ded952bb80c08455bb1",
+ "git_commit": "75ca98cbcf1d",
+ "seed": 1234,
+ "generated_utc": "2026-12-08T10:27:33+00:00",
+ "note": "Research demonstrator, not a medical device.",
+ "case": "chb20",
+ "fold": "loso_04",
+ "folds": [
+  "loso_04",
+  "chronological"
+ ],
+ "test_block": 4,
+ "variant": "v1",
+ "n_channels": 4,
+ "input_shift": 3,
+ "seeds": {
+  "python": 8065255063000373298,
+  "torch": 3881220408711216561,
+  "augment": 4895454259647781645,
+  "sampler": 1863281955184077355
+ },
+ "train_windows": {
+  "preictal": 4459,
+  "interictal": 18809
+ },
+ "val_windows": {
+  "preictal": 1461,
+  "interictal": 6269
+ },
+ "epochs_run": 11,
+ "best_epoch": 1,
+ "best_val_auc": 0.9999248827029212,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 0.221566032661192,
+   "val_loss": 0.047524222982191944,
+   "val_auc": 0.9999248827029212,
+   "seconds": 7.959136541001499
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.04356331843130312,
+   "val_loss": 0.025277773127981483,
+   "val_auc": 0.9998816465842538,
+   "seconds": 7.7883339589971
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.03149615827411828,
+   "val_loss": 0.018985992076326,
+   "val_auc": 0.9998752048393009,
+   "seconds": 7.751639665999392
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.022449399533705425,
+   "val_loss": 0.034730954065359886,
+   "val_auc": 0.9998889617861495,
+   "seconds": 7.795645459002117
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.021109969423370088,
+   "val_loss": 0.021667550051196888,
+   "val_auc": 0.9999113441203082,
+   "seconds": 7.733930667003733
+  },
+  {
+   "epoch": 6,
+   "train_loss": 0.019501550133662348,
+   "val_loss": 0.015114000327836958,
+   "val_auc": 0.9998530408693779,
+   "seconds": 7.744852749994607
+  },
+  {
+   "epoch": 7,
+   "train_loss": 0.01693767458893703,
+   "val_loss": 0.03821599835103419,
+   "val_auc": 0.999899334087345,
+   "seconds": 7.734262999998464
+  },
+  {
+   "epoch": 8,
+   "train_loss": 0.016078688960137526,
+   "val_loss": 0.023078541798856867,
+   "val_auc": 0.999851512319728,
+   "seconds": 7.729555417005031
+  },
+  {
+   "epoch": 9,
+   "train_loss": 0.015448732981552768,
+   "val_loss": 0.015252677280875104,
+   "val_auc": 0.999908614567362,
+   "seconds": 7.699888208997436
+  },
+  {
+   "epoch": 10,
+   "train_loss": 0.013468330814724877,
+   "val_loss": 0.015516453356823052,
+   "val_auc": 0.9997982314462187,
+   "seconds": 7.698414250000496
+  },
+  {
+   "epoch": 11,
+   "train_loss": 0.011287036408376137,
+   "val_loss": 0.013444592449982756,
+   "val_auc": 0.9999200786897359,
+   "seconds": 7.656007416997454
+  }
+ ],
+ "torch": "2.15.0",
+ "device": "cpu",
+ "threads": 1,
+ "seconds": 91.89724179199402,
+ "evaluations": [
+  {
+   "case": "chb20",
+   "fold": "loso_04",
+   "scheme": "loso",
+   "test_block": 4,
+   "threshold": -0.7281395460975519,
+   "threshold_source": "validation",
+   "threshold_interictal_h": 1.7416666666666667,
+   "threshold_false_alarms": 0,
+   "val_interictal_h": 1.7416666666666667,
+   "n_seizures": 1,
+   "n_predicted": 1,
+   "false_alarms": 10,
+   "interictal_h": 11.926111111111112,
+   "fpr_per_h": 0.8384962966413564,
+   "test_h": 14.596666666666666,
+   "tiw": 0.4722919996955165,
+   "alarm_times": [
+    53658.0,
+    55458.0,
+    57964.0,
+    59764.0,
+    83444.0,
+    85314.0,
+    91327.0,
+    93491.0,
+    96322.0,
+    118553.0,
+    202046.0,
+    203846.0,
+    205647.0,
+    207447.0,
+    233431.0,
+    235231.0
+   ]
+  },
+  {
+   "case": "chb20",
+   "fold": "chronological",
+   "scheme": "chronological",
+   "test_block": 4,
+   "threshold": -0.7281395460975519,
+   "threshold_source": "validation",
+   "threshold_interictal_h": 1.7416666666666667,
+   "threshold_false_alarms": 0,
+   "val_interictal_h": 1.7416666666666667,
+   "n_seizures": 1,
+   "n_predicted": 1,
+   "false_alarms": 10,
+   "interictal_h": 11.926111111111112,
+   "fpr_per_h": 0.8384962966413564,
+   "test_h": 14.596666666666666,
+   "tiw": 0.4722919996955165,
+   "alarm_times": [
+    53658.0,
+    55458.0,
+    57964.0,
+    59764.0,
+    83444.0,
+    85314.0,
+    91327.0,
+    93491.0,
+    96322.0,
+    118553.0,
+    202046.0,
+    203846.0,
+    205647.0,
+    207447.0,
+    233431.0,
+    235231.0
+   ]
+  }
+ ]
+}

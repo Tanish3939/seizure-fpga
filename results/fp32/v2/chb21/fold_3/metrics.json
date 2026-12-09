@@ -1,0 +1,185 @@
+{
+ "config_sha256": "1244eeb891762e5821823ed3cd4947e7d8449d0169910a76f3e28c56b5c4314b",
+ "git_commit": "75ca98cbcf1d",
+ "seed": 1234,
+ "generated_utc": "2026-12-08T16:38:20+00:00",
+ "note": "Research demonstrator, not a medical device.",
+ "case": "chb21",
+ "fold": "loso_03",
+ "folds": [
+  "loso_03",
+  "chronological"
+ ],
+ "test_block": 3,
+ "variant": "v2",
+ "n_channels": 4,
+ "input_shift": 3,
+ "seeds": {
+  "python": 3470070955942633810,
+  "torch": 5291561192531267384,
+  "augment": 6786082936096719907,
+  "sampler": 3679442642672879281
+ },
+ "train_windows": {
+  "preictal": 2960,
+  "interictal": 38457
+ },
+ "val_windows": {
+  "preictal": 1499,
+  "interictal": 12818
+ },
+ "epochs_run": 11,
+ "best_epoch": 1,
+ "best_val_auc": 0.8558734896963087,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 0.4849130136561963,
+   "val_loss": 0.3030380373719835,
+   "val_auc": 0.8558734896963087,
+   "seconds": 42.81054795801174
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.42686336584475376,
+   "val_loss": 0.28952428486424303,
+   "val_auc": 0.8328344657087146,
+   "seconds": 41.85695983399637
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.39990682867103683,
+   "val_loss": 0.2976187276816896,
+   "val_auc": 0.8337721585025061,
+   "seconds": 40.336076332998346
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.3829654991600835,
+   "val_loss": 0.3231667344560335,
+   "val_auc": 0.8238029076647654,
+   "seconds": 40.91392466700927
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.3719632758678213,
+   "val_loss": 0.29225276406936873,
+   "val_auc": 0.8355059299427892,
+   "seconds": 42.1645779160026
+  },
+  {
+   "epoch": 6,
+   "train_loss": 0.36355647662825913,
+   "val_loss": 0.2989291370751813,
+   "val_auc": 0.8241678984824855,
+   "seconds": 40.98982916699606
+  },
+  {
+   "epoch": 7,
+   "train_loss": 0.357267441271521,
+   "val_loss": 0.3294939831281213,
+   "val_auc": 0.8244499817894928,
+   "seconds": 41.110502707990236
+  },
+  {
+   "epoch": 8,
+   "train_loss": 0.34161715083811656,
+   "val_loss": 0.31262204952976713,
+   "val_auc": 0.8134409781275103,
+   "seconds": 41.30714345899469
+  },
+  {
+   "epoch": 9,
+   "train_loss": 0.3417630859094783,
+   "val_loss": 0.29593981911851813,
+   "val_auc": 0.8214360621753245,
+   "seconds": 41.73271504198783
+  },
+  {
+   "epoch": 10,
+   "train_loss": 0.33080649245170135,
+   "val_loss": 0.3718261057965672,
+   "val_auc": 0.8040177822818583,
+   "seconds": 41.159979500007466
+  },
+  {
+   "epoch": 11,
+   "train_loss": 0.3265184641616919,
+   "val_loss": 0.30881298491764464,
+   "val_auc": 0.8139520069082307,
+   "seconds": 40.22285499999998
+  }
+ ],
+ "torch": "2.15.0",
+ "device": "cpu",
+ "threads": 1,
+ "seconds": 473.63667383299617,
+ "evaluations": [
+  {
+   "case": "chb21",
+   "fold": "loso_03",
+   "scheme": "loso",
+   "test_block": 3,
+   "threshold": 0.8283122880558169,
+   "threshold_source": "validation",
+   "threshold_interictal_h": 3.5616666666666665,
+   "threshold_false_alarms": 0,
+   "val_interictal_h": 3.5616666666666665,
+   "n_seizures": 1,
+   "n_predicted": 0,
+   "false_alarms": 7,
+   "interictal_h": 8.987222222222222,
+   "fpr_per_h": 0.7788836001730852,
+   "test_h": 11.765,
+   "tiw": 0.5305520139774283,
+   "alarm_times": [
+    82895.0,
+    84739.0,
+    88788.0,
+    90588.0,
+    96060.0,
+    97860.0,
+    103212.0,
+    105270.0,
+    139357.0,
+    141157.0,
+    157315.0,
+    159179.0,
+    191463.0
+   ]
+  },
+  {
+   "case": "chb21",
+   "fold": "chronological",
+   "scheme": "chronological",
+   "test_block": 3,
+   "threshold": 0.8283122880558169,
+   "threshold_source": "validation",
+   "threshold_interictal_h": 3.5616666666666665,
+   "threshold_false_alarms": 0,
+   "val_interictal_h": 3.5616666666666665,
+   "n_seizures": 1,
+   "n_predicted": 0,
+   "false_alarms": 7,
+   "interictal_h": 8.987222222222222,
+   "fpr_per_h": 0.7788836001730852,
+   "test_h": 11.765,
+   "tiw": 0.5305520139774283,
+   "alarm_times": [
+    82895.0,
+    84739.0,
+    88788.0,
+    90588.0,
+    96060.0,
+    97860.0,
+    103212.0,
+    105270.0,
+    139357.0,
+    141157.0,
+    157315.0,
+    159179.0,
+    191463.0
+   ]
+  }
+ ]
+}

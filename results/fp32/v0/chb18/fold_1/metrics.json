@@ -1,0 +1,174 @@
+{
+ "config_sha256": "ef781f369bc49c4db16a9299b59399b213c114eeeaed915b8c8b396523d5b7df",
+ "git_commit": "75ca98cbcf1d",
+ "seed": 1234,
+ "generated_utc": "2026-12-08T11:09:23+00:00",
+ "note": "Research demonstrator, not a medical device.",
+ "case": "chb18",
+ "fold": "loso_01",
+ "folds": [
+  "loso_01"
+ ],
+ "test_block": 1,
+ "variant": "v0",
+ "n_channels": 4,
+ "input_shift": 3,
+ "seeds": {
+  "python": 7410138022144896434,
+  "torch": 222365911886547674,
+  "augment": 2674006191291441993,
+  "sampler": 1554784293201025232
+ },
+ "train_windows": {
+  "preictal": 2998,
+  "interictal": 70780
+ },
+ "val_windows": {
+  "preictal": 1499,
+  "interictal": 23593
+ },
+ "epochs_run": 16,
+ "best_epoch": 6,
+ "best_val_auc": 0.6672767504591358,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 0.5694466385621881,
+   "val_loss": 0.47862506600709387,
+   "val_auc": 0.6217285477790799,
+   "seconds": 34.04415729200264
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.45354475694197255,
+   "val_loss": 0.7002437742973047,
+   "val_auc": 0.5987887854820181,
+   "seconds": 31.54133295799693
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.41648357835080707,
+   "val_loss": 0.7141390167581737,
+   "val_auc": 0.5319294228761049,
+   "seconds": 32.022855832998175
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.4003883244568678,
+   "val_loss": 0.5894543018216402,
+   "val_auc": 0.5691496332894841,
+   "seconds": 32.13692108300165
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.3848535802921536,
+   "val_loss": 0.7001726225614737,
+   "val_auc": 0.5381784213819258,
+   "seconds": 31.153324625003734
+  },
+  {
+   "epoch": 6,
+   "train_loss": 0.3733885909127648,
+   "val_loss": 0.5537805348972032,
+   "val_auc": 0.6672767504591358,
+   "seconds": 31.27321316600137
+  },
+  {
+   "epoch": 7,
+   "train_loss": 0.36233173370338706,
+   "val_loss": 0.30851540579933423,
+   "val_auc": 0.5730664704852615,
+   "seconds": 31.479039958998328
+  },
+  {
+   "epoch": 8,
+   "train_loss": 0.3519707232775907,
+   "val_loss": 0.5357852390313023,
+   "val_auc": 0.612039088945181,
+   "seconds": 31.364407665998442
+  },
+  {
+   "epoch": 9,
+   "train_loss": 0.3456733917943757,
+   "val_loss": 0.49403340725660816,
+   "val_auc": 0.5819586219010303,
+   "seconds": 31.528118041998823
+  },
+  {
+   "epoch": 10,
+   "train_loss": 0.34246668846975153,
+   "val_loss": 0.819146952787959,
+   "val_auc": 0.5278607728058551,
+   "seconds": 31.59525158299948
+  },
+  {
+   "epoch": 11,
+   "train_loss": 0.341795302569396,
+   "val_loss": 1.2194963002459542,
+   "val_auc": 0.5981078189228966,
+   "seconds": 31.828252708997752
+  },
+  {
+   "epoch": 12,
+   "train_loss": 0.3369880563998417,
+   "val_loss": 0.3546815224855345,
+   "val_auc": 0.6462680286978078,
+   "seconds": 32.59335379200638
+  },
+  {
+   "epoch": 13,
+   "train_loss": 0.3303895236708129,
+   "val_loss": 0.5397126805776618,
+   "val_auc": 0.517152253440015,
+   "seconds": 32.05160199999955
+  },
+  {
+   "epoch": 14,
+   "train_loss": 0.3243355014547231,
+   "val_loss": 0.386741680751553,
+   "val_auc": 0.6506441076147149,
+   "seconds": 33.12344708299497
+  },
+  {
+   "epoch": 15,
+   "train_loss": 0.32094351368897417,
+   "val_loss": 0.7082872942610257,
+   "val_auc": 0.5094277802630652,
+   "seconds": 32.466164541998296
+  },
+  {
+   "epoch": 16,
+   "train_loss": 0.31946173657713733,
+   "val_loss": 0.5804728771460868,
+   "val_auc": 0.5162089296903937,
+   "seconds": 31.640856458005146
+  }
+ ],
+ "torch": "2.15.0",
+ "device": "cpu",
+ "threads": 1,
+ "seconds": 518.1094368749982,
+ "evaluations": [
+  {
+   "case": "chb18",
+   "fold": "loso_01",
+   "scheme": "loso",
+   "test_block": 1,
+   "threshold": 2.446209477161366,
+   "threshold_source": "validation",
+   "threshold_interictal_h": 6.555,
+   "threshold_false_alarms": 0,
+   "val_interictal_h": 6.555,
+   "n_seizures": 1,
+   "n_predicted": 1,
+   "false_alarms": 0,
+   "interictal_h": 0.0,
+   "fpr_per_h": null,
+   "test_h": 0.6233333333333333,
+   "tiw": 0.2789661319073084,
+   "alarm_times": [
+    146077.0
+   ]
+  }
+ ]
+}

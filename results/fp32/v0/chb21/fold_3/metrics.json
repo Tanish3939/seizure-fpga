@@ -1,0 +1,187 @@
+{
+ "config_sha256": "ef781f369bc49c4db16a9299b59399b213c114eeeaed915b8c8b396523d5b7df",
+ "git_commit": "75ca98cbcf1d",
+ "seed": 1234,
+ "generated_utc": "2026-12-08T11:54:56+00:00",
+ "note": "Research demonstrator, not a medical device.",
+ "case": "chb21",
+ "fold": "loso_03",
+ "folds": [
+  "loso_03",
+  "chronological"
+ ],
+ "test_block": 3,
+ "variant": "v0",
+ "n_channels": 4,
+ "input_shift": 3,
+ "seeds": {
+  "python": 3470070955942633810,
+  "torch": 5291561192531267384,
+  "augment": 6786082936096719907,
+  "sampler": 3679442642672879281
+ },
+ "train_windows": {
+  "preictal": 2960,
+  "interictal": 38457
+ },
+ "val_windows": {
+  "preictal": 1499,
+  "interictal": 12818
+ },
+ "epochs_run": 11,
+ "best_epoch": 1,
+ "best_val_auc": 0.8780981152359231,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 0.4936824194425134,
+   "val_loss": 0.2935283149580154,
+   "val_auc": 0.8780981152359231,
+   "seconds": 17.71009491699806
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.4420378701798018,
+   "val_loss": 0.2781270384130726,
+   "val_auc": 0.852257514787775,
+   "seconds": 16.52407783400122
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.41812094529609883,
+   "val_loss": 0.268193759106887,
+   "val_auc": 0.8551583928995782,
+   "seconds": 16.640984583005775
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.4077484635817227,
+   "val_loss": 0.2872140219218739,
+   "val_auc": 0.8334300153917559,
+   "seconds": 16.69988374999957
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.40184543732944356,
+   "val_loss": 0.27136675858702447,
+   "val_auc": 0.847684694565712,
+   "seconds": 16.54561120800645
+  },
+  {
+   "epoch": 6,
+   "train_loss": 0.392756714028503,
+   "val_loss": 0.29728274549561656,
+   "val_auc": 0.8514691908299818,
+   "seconds": 16.558290084001783
+  },
+  {
+   "epoch": 7,
+   "train_loss": 0.38486166818456763,
+   "val_loss": 0.29565873745225985,
+   "val_auc": 0.8303374559479033,
+   "seconds": 16.465179208003974
+  },
+  {
+   "epoch": 8,
+   "train_loss": 0.3780984780880354,
+   "val_loss": 0.3038511015794843,
+   "val_auc": 0.8120466174412213,
+   "seconds": 16.45961299999908
+  },
+  {
+   "epoch": 9,
+   "train_loss": 0.37195350381460923,
+   "val_loss": 0.2951456250995866,
+   "val_auc": 0.8170333767006059,
+   "seconds": 16.470992791000754
+  },
+  {
+   "epoch": 10,
+   "train_loss": 0.36859780679453225,
+   "val_loss": 0.36465620150269346,
+   "val_auc": 0.8396798521009116,
+   "seconds": 16.417759041993122
+  },
+  {
+   "epoch": 11,
+   "train_loss": 0.36109053776660066,
+   "val_loss": 0.3101331142354396,
+   "val_auc": 0.8267709757303224,
+   "seconds": 16.449619792001613
+  }
+ ],
+ "torch": "2.15.0",
+ "device": "cpu",
+ "threads": 1,
+ "seconds": 191.22824637499434,
+ "evaluations": [
+  {
+   "case": "chb21",
+   "fold": "loso_03",
+   "scheme": "loso",
+   "test_block": 3,
+   "threshold": 1.0061052590757609,
+   "threshold_source": "validation",
+   "threshold_interictal_h": 3.5616666666666665,
+   "threshold_false_alarms": 0,
+   "val_interictal_h": 3.5616666666666665,
+   "n_seizures": 1,
+   "n_predicted": 0,
+   "false_alarms": 8,
+   "interictal_h": 8.987222222222222,
+   "fpr_per_h": 0.8901526859120974,
+   "test_h": 11.765,
+   "tiw": 0.5711384993152949,
+   "alarm_times": [
+    82895.0,
+    84745.0,
+    88788.0,
+    90588.0,
+    96062.0,
+    97862.0,
+    103232.0,
+    105094.0,
+    139355.0,
+    141181.0,
+    157315.0,
+    159191.0,
+    189885.0,
+    191731.0
+   ]
+  },
+  {
+   "case": "chb21",
+   "fold": "chronological",
+   "scheme": "chronological",
+   "test_block": 3,
+   "threshold": 1.0061052590757609,
+   "threshold_source": "validation",
+   "threshold_interictal_h": 3.5616666666666665,
+   "threshold_false_alarms": 0,
+   "val_interictal_h": 3.5616666666666665,
+   "n_seizures": 1,
+   "n_predicted": 0,
+   "false_alarms": 8,
+   "interictal_h": 8.987222222222222,
+   "fpr_per_h": 0.8901526859120974,
+   "test_h": 11.765,
+   "tiw": 0.5711384993152949,
+   "alarm_times": [
+    82895.0,
+    84745.0,
+    88788.0,
+    90588.0,
+    96062.0,
+    97862.0,
+    103232.0,
+    105094.0,
+    139355.0,
+    141181.0,
+    157315.0,
+    159191.0,
+    189885.0,
+    191731.0
+   ]
+  }
+ ]
+}

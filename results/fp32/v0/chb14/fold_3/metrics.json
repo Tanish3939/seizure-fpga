@@ -1,0 +1,174 @@
+{
+ "config_sha256": "ef781f369bc49c4db16a9299b59399b213c114eeeaed915b8c8b396523d5b7df",
+ "git_commit": "75ca98cbcf1d",
+ "seed": 1234,
+ "generated_utc": "2026-12-08T12:06:20+00:00",
+ "note": "Research demonstrator, not a medical device.",
+ "case": "chb14",
+ "fold": "loso_03",
+ "folds": [
+  "loso_03"
+ ],
+ "test_block": 3,
+ "variant": "v0",
+ "n_channels": 4,
+ "input_shift": 3,
+ "seeds": {
+  "python": 19708349414510360,
+  "torch": 5611734825713956609,
+  "augment": 2389971424246935937,
+  "sampler": 1413589974723044160
+ },
+ "train_windows": {
+  "preictal": 4459,
+  "interictal": 12630
+ },
+ "val_windows": {
+  "preictal": 2998,
+  "interictal": 4209
+ },
+ "epochs_run": 16,
+ "best_epoch": 6,
+ "best_val_auc": 0.6266809535334477,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 0.5683248732338195,
+   "val_loss": 0.7730694767240183,
+   "val_auc": 0.5578870113931977,
+   "seconds": 7.0329907500054105
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.5179295207982708,
+   "val_loss": 0.9354971203804677,
+   "val_auc": 0.6038113870480852,
+   "seconds": 6.975022917002207
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.4911649537530147,
+   "val_loss": 0.7284653199038261,
+   "val_auc": 0.6257405943076646,
+   "seconds": 6.913013417004549
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.4833928611870918,
+   "val_loss": 0.758670938681577,
+   "val_auc": 0.6166299430474834,
+   "seconds": 6.891080833003798
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.4782208608586246,
+   "val_loss": 0.810175785992568,
+   "val_auc": 0.605563049794343,
+   "seconds": 6.962665292005113
+  },
+  {
+   "epoch": 6,
+   "train_loss": 0.4599819376073271,
+   "val_loss": 0.7335495899169211,
+   "val_auc": 0.6266809535334477,
+   "seconds": 6.994188249998842
+  },
+  {
+   "epoch": 7,
+   "train_loss": 0.46598225164053503,
+   "val_loss": 0.8543978866168526,
+   "val_auc": 0.6254295847187901,
+   "seconds": 7.198158417006198
+  },
+  {
+   "epoch": 8,
+   "train_loss": 0.44471128326524334,
+   "val_loss": 0.795792881486749,
+   "val_auc": 0.622167173775944,
+   "seconds": 6.969698499997321
+  },
+  {
+   "epoch": 9,
+   "train_loss": 0.45295802169640254,
+   "val_loss": 0.8746814688085368,
+   "val_auc": 0.60481502596726,
+   "seconds": 6.985065207998559
+  },
+  {
+   "epoch": 10,
+   "train_loss": 0.45173174291247475,
+   "val_loss": 0.7703848614248734,
+   "val_auc": 0.6214659460151704,
+   "seconds": 6.92194062499766
+  },
+  {
+   "epoch": 11,
+   "train_loss": 0.43951874088080256,
+   "val_loss": 0.7842743356068752,
+   "val_auc": 0.6187300601604839,
+   "seconds": 6.968499583002995
+  },
+  {
+   "epoch": 12,
+   "train_loss": 0.4368295292897838,
+   "val_loss": 0.7740745623829263,
+   "val_auc": 0.6158314777365634,
+   "seconds": 6.888036374999501
+  },
+  {
+   "epoch": 13,
+   "train_loss": 0.43921886426777884,
+   "val_loss": 0.8734822512103033,
+   "val_auc": 0.6196190665480479,
+   "seconds": 7.056328374994337
+  },
+  {
+   "epoch": 14,
+   "train_loss": 0.42840195166212924,
+   "val_loss": 0.7810936307582905,
+   "val_auc": 0.6230423117272607,
+   "seconds": 7.039985249997699
+  },
+  {
+   "epoch": 15,
+   "train_loss": 0.4371008361520856,
+   "val_loss": 0.7848644635044488,
+   "val_auc": 0.6148821634633749,
+   "seconds": 6.719920041003206
+  },
+  {
+   "epoch": 16,
+   "train_loss": 0.4169201521476831,
+   "val_loss": 0.835072879042294,
+   "val_auc": 0.6218407107866796,
+   "seconds": 6.409012166004686
+  }
+ ],
+ "torch": "2.15.0",
+ "device": "cpu",
+ "threads": 1,
+ "seconds": 112.82776508299867,
+ "evaluations": [
+  {
+   "case": "chb14",
+   "fold": "loso_03",
+   "scheme": "loso",
+   "test_block": 3,
+   "threshold": 2.430739865700404,
+   "threshold_source": "validation",
+   "threshold_interictal_h": 1.1694444444444445,
+   "threshold_false_alarms": 0,
+   "val_interictal_h": 1.1694444444444445,
+   "n_seizures": 1,
+   "n_predicted": 0,
+   "false_alarms": 0,
+   "interictal_h": 0.0,
+   "fpr_per_h": null,
+   "test_h": 3.6772222222222224,
+   "tiw": 0.13597220123885784,
+   "alarm_times": [
+    39704.0
+   ]
+  }
+ ]
+}
