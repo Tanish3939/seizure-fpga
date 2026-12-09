@@ -36,7 +36,7 @@ setup: ## [Phase 0] Create the uv environment and install the pre-commit hooks
 	$(RUN) pre-commit install
 
 test: ## [Phase 0] Run all host tests in parallel (board and vivado markers excluded)
-	$(RUN) pytest -n auto -m "not board and not vivado"
+	$(RUN) pytest -n auto --dist loadgroup -m "not board and not vivado"
 
 lint: ## [Phase 0] Ruff lint and format check (the pre-commit hooks run the same)
 	$(RUN) ruff check .

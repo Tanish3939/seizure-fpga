@@ -200,16 +200,24 @@ def plan_tasks(data: CaseData, cfg: Config) -> tuple[list[FoldTask], list[Skippe
 
 
 def fit(
-    model: SeizureNet1D,
+    model: torch.nn.Module,
     train_ds: WindowDataset,
     val_ds: WindowDataset,
     cfg: Config,
     *,
     sampler_seed: int,
     log_prefix: str = "",
+    epochs: int | None = None,
+    lr: float | None = None,
 ) -> FitResult:
-    """Train with early stopping on validation window AUC; leave the best weights loaded."""
+    """Train with early stopping on validation window AUC; leave the best weights loaded.
+
+    ``epochs`` and ``lr`` default to ``train.epochs_fp32`` and ``train.lr``; QAT passes
+    ``train.epochs_qat`` and ``train.lr_qat`` (Task 5.3).
+    """
     tc = cfg.train
+    max_epochs = tc.epochs_fp32 if epochs is None else epochs
+    rate = tc.lr if lr is None else lr
     counts = np.bincount(train_ds.labels, minlength=2)
     if counts.min() == 0:
         raise TrainError(f"{log_prefix}training windows hold one class only: {counts.tolist()}")
@@ -223,12 +231,12 @@ def fit(
         replacement=True,
         generator=torch.Generator().manual_seed(sampler_seed),
     )
-    optimizer = torch.optim.AdamW(model.parameters(), lr=tc.lr, weight_decay=tc.weight_decay)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=rate, weight_decay=tc.weight_decay)
     best_auc, best_epoch, best_state = -np.inf, 0, None
     best_scores = np.zeros(0)
     history: list[dict[str, float]] = []
     epoch = 0
-    for epoch in range(1, tc.epochs_fp32 + 1):
+    for epoch in range(1, max_epochs + 1):
         began = time.monotonic()
         model.train()
         order = np.fromiter(iter(sampler), dtype=np.int64, count=len(train_ds))
@@ -267,7 +275,7 @@ def fit(
 
 
 @torch.no_grad()
-def predict(model: SeizureNet1D, ds: WindowDataset) -> tuple[np.ndarray, float]:
+def predict(model: torch.nn.Module, ds: WindowDataset) -> tuple[np.ndarray, float]:
     """Scores ``z1 - z0`` of every window of ``ds`` and the mean cross-entropy, in eval mode."""
     model.eval()
     scores = np.empty(len(ds), dtype=np.float64)

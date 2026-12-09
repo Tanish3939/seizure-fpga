@@ -123,3 +123,25 @@ Gate checks:
 - [x] `reports/phase4_fp32.md` exists
 - [x] The decision entry with the variant choice precedes the test tables in git history
 - [x] `make test` passes
+
+## Phase 5: Quantisation, export and golden vectors
+
+Gate: all tests pass; every included fold has a valid profile; the vectors regenerate deterministically (same SHA-256 on re-run).
+
+Runs on the chosen run's config, `configs/experiments/external_ch8.yaml` (v1 with 8 channels, D49), so results go under `results/ch8/` (D50).
+
+- [x] 5.1 BatchNorm folding (`models/fold_bn.py`): `fold(model) -> FoldedSeizureNet` with plain biased convolutions (N8); test that outputs match the unfolded model in eval mode within 1e-5
+- [x] 5.2 QAT model (`models/qcnn.py`), built with Brevitas from the folded network: a `QuantTensor` input with scale 1, zero-point 0, 8-bit signed; `QuantConv1d` with `Int8WeightPerTensorFixedPoint` weights and `Int32Bias` biases; `QuantReLU` with `Uint8ActPerTensorFixedPoint`, then `QuantMaxPool1d`; global average pooling, then `QuantLinear` with `Int8WeightPerTensorFixedPoint` and `Int32Bias`; weights restricted to [-127, 127]; how each Brevitas setting was achieved logged in `docs/decisions.md`; test that every scale the model reports is an exact power of two
+- [ ] 5.3 QAT training (`train/train_qat.py`): start from the folded FP32 weights; train `epochs_qat` epochs at `lr_qat` with the same sampler, validation and early stopping as Phase 4
+- [ ] 5.4 Export (`models/export.py`): weights `round(w / S_w)` asserted in [-127, 127]; biases `round(b / (S_w · S_in))` as int32; layer shifts `s_l = log2(S_out / (S_w · S_in))` asserted to be an integer in [0, 31] (retrain with the constraint and log it if an export fails); the FC input scale equals the conv3 activation scale; `Profile(...)` written with `blob.pack()` to `results/profiles/<case>_fold<i>.bin`
+- [x] 5.5 Integer golden model (`golden/cnn_int.py`, NumPy only): `infer(profile, x8)` returns conv1, conv2, conv3, g, z and score per N5–N7 with int64 inside and asserted int32 ranges; a vectorised `infer_batch` (im2col-style gather); `infer_ref` with plain loops; `blob.py` with `pack`, `unpack` (magic, version, length and CRC checked, H6 error codes) and `validate`; tests: `infer_batch == infer_ref` on 500 random windows across 3 profiles, `unpack(pack(p)) == p`, a corrupted byte gives error 6
+- [ ] 5.6 INT8 evaluation: every test stream scored with the golden model; thresholds chosen on validation with the golden integer scores; FP32 vs INT8 (golden) vs INT4 (a QAT run with 4-bit weights and activations, simulated in software only); how often Brevitas and the golden model agree on the window decision (aim: at least 99%)
+- [ ] 5.7 Test vectors (`make vectors` → `vectors/<set>/`): three patients' profiles with 100 consecutive test windows each, plus edge sets (all-zero input, full-scale square waves, random int16 noise, single impulses, a filter reset mid-sequence); per set `profile.bin`, `input.bin` (H3), `flags.bin`, `expected_y16.bin` and `expected_x8.bin` (packed as in H2), `expected_layers.bin`, `expected_score.bin`, `meta.json` with counts, channel count, arch_id and a SHA-256 per file; a small committed set under `vectors/sample/` (1 profile, 4 windows)
+- [ ] Deliverable `reports/phase5_quant.md`: per-patient FP32/INT8/INT4 event metrics, every exported shift, the share of weights at ±127, and the Brevitas–golden agreement rate
+
+Gate checks:
+
+- [ ] Every included fold has a valid profile
+- [ ] `make vectors` twice gives the same SHA-256 for every file
+- [ ] `reports/phase5_quant.md` exists
+- [ ] `make test` passes

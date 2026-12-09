@@ -21,6 +21,10 @@ from typing import Annotated, Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+# The channel counts, head size and layer stacks of N9 and H4 live in the golden package:
+# one table for the models, the blob and the hardware parameters.
+from seizure.golden.arch import ALLOWED_N_CHANNELS, HEAD_CHANNELS, HEAD_LENGTH, VARIANT_LAYERS
+
 __all__ = [
     "ALLOWED_N_CHANNELS",
     "VARIANT_LAYERS",
@@ -36,22 +40,6 @@ __all__ = [
 ]
 
 EXTENDS_KEY = "extends"
-
-#: Channel counts the accelerator accepts (H1 ``n_channels``, H4 word 4).
-ALLOWED_N_CHANNELS = (2, 4, 6, 8)
-
-#: Width and time length that conv3 must produce: the head averages 32 samples with
-#: a 5-bit shift (N6), FEATURES returns g[0..31] (H2) and the FC weights are [2][32] (H4).
-HEAD_CHANNELS = 32
-HEAD_LENGTH = 32
-
-#: Layer stacks of the network variants, (out, k, stride, dilation, pool) per layer (N9).
-#: A variant's name becomes the blob's arch_id (H4), so its layers are part of the contract.
-VARIANT_LAYERS: dict[str, tuple[tuple[int, int, int, int, int], ...]] = {
-    "v0": ((16, 7, 2, 1, 2), (32, 5, 2, 1, 2), (32, 3, 1, 1, 1)),
-    "v1": ((16, 7, 2, 1, 2), (32, 5, 2, 1, 2), (32, 5, 1, 4, 1)),
-    "v2": ((16, 31, 2, 1, 2), (32, 5, 2, 1, 2), (32, 3, 1, 1, 1)),
-}
 
 PosInt = Annotated[int, Field(gt=0)]
 NonNegInt = Annotated[int, Field(ge=0)]

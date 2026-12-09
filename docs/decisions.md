@@ -468,6 +468,137 @@ Selection sha256 `ff266b5c554f40f8` (`seizure train-report`, git commit `75ca98c
 - **Runs.** All four were trained with `make train` at commit `75ca98c` on 2026-12-08, on the data on the SU700 drive (`configs/experiments/external_v0.yaml`, `external_data.yaml`, `external_v2.yaml` and `external_ch8.yaml`). Each trained the same 79 models in 16 cases and skipped the same two chb23 folds (D28). `results/fp32/selection.json` holds every run's numbers and the full hash.
 - **Recorded before the test tables.** This entry is committed before `seizure train-report` writes `reports/phase4_fp32.md`; until then the command stops with status 4 (D48).
 
+### D50. Phase 5 runs on the chosen run's config (user decision)
+
+The chosen variant uses 8 channels, but `configs/default.yaml` keeps the spec's 4 channels. On 2026-12-08 the user chose to run Phase 5 with the config that trained the chosen run, `configs/experiments/external_ch8.yaml`: `make quant CONFIG=configs/experiments/external_ch8.yaml` and `make vectors CONFIG=configs/experiments/external_ch8.yaml`. The QAT models, profiles and results go under `results/ch8/`, next to the FP32 models they start from; the vectors go to `vectors/` as usual. `configs/default.yaml` is unchanged, so the Phase 1–4 outputs still match it. The alternative, making 8 channels the default, would have changed the default config's hash and data paths.
+
+### D51. DEBUG_LAYERS element order: channel-major (O6, user decision)
+
+Inside each tensor that `DEBUG_LAYERS` returns (conv1 after pooling, conv2 after pooling, conv3, then `g`), the elements are channel-major: all time steps of channel 0, then channel 1, and so on (`[c][t]`), the order in which they sit in the activation buffers. The uint8 values are packed 4 per word as H2 says, first value in bits 7:0, and each tensor starts on a new word. `expected_layers.bin` in the test vectors uses the same layout. `DEBUG_TAP` stays time-major, channel-minor (H2). The user settled this on 2026-12-08.
+
+### D52. How each Brevitas setting of Task 5.2 is achieved (Brevitas 0.13.4)
+
+`models/qcnn.py` builds `QuantSeizureNet` from the folded network (Task 5.1):
+
+- **Input `QuantTensor` of scale 1, zero-point 0, 8-bit signed.** `quant_input` wraps each x8 window in `IntQuantTensor(x, scale=1, zero_point=0, bit_width=8, signed=True)`. The data are already N4's integers, so no input quantiser runs; a `QuantIdentity` with a fixed scale of 1 would do the same.
+- **`QuantConv1d` with `Int8WeightPerTensorFixedPoint` and `Int32Bias`.** Used unchanged, with `return_quant_tensor=True`.
+  - The weight quantiser is signed and narrow-range (`narrow_range=True`, so [-127, 127]). Its per-tensor scale comes from the current max |w| (`STATS`/`MAX`, recomputed at every step, not learned), rounded up to a power of two (`CeilSte` in the log2 domain): S_w = 2^ceil(log2(max|w| / 128)). The largest weight therefore maps to between 64 and 127, so few weights sit at ±127; the Phase 5 report gives the share.
+  - Weights round as Brevitas rounds them (half to even). Export reads the integers back with `quant_weight().int()`, so it matches by construction.
+  - `Int32Bias` rounds b / (S_w · S_in) into int32 with `torch.round`; export uses the same expression.
+- **`QuantReLU` with `Uint8ActPerTensorFixedPoint`.** Subclassed as `Uint8ActPoT` with three changes:
+  - `float_to_int_impl = RoundHalfUpSte` (floor(x + 0.5) with a straight-through gradient): N1's `rshift_round` rounds ties up, while Brevitas's default `round_ste` rounds them to even.
+  - `scaling_stats_momentum = None` and `collect_stats_steps = 2^31 − 1`: statistics are gathered only by the calibration pass (D53), which then fixes the scale.
+
+  The scale stays a learned per-tensor parameter (`PARAMETER_FROM_STATS`), restricted to a power of two with `CeilSte`. The output is 8-bit unsigned: [0, 255].
+- **`QuantMaxPool1d`.** Brevitas 0.13.4 has none. `F.max_pool1d` on the `IntQuantTensor` returns an `IntQuantTensor` with the same scale (Brevitas's `__torch_function__` handler), which is what that layer did. It drops any remainder, as N5 does.
+- **Global average pooling.** `HalfUpMean` averages the integer values over time and rounds half up, at conv3's scale: N6's rshift_round(Σ_t a, 5). Brevitas's own average pool truncates, so it is not used. The gradient is that of the plain mean.
+- **`QuantLinear` with `Int8WeightPerTensorFixedPoint` and `Int32Bias`.** As for the convolutions. It returns float logits z = (W · g + b) · S_w,fc · S_g; the score in integer units is (z1 − z0) / (S_w,fc · S_g).
+- **Weights in [-127, 127].** Guaranteed by `narrow_range=True`; `blob.validate` also rejects -128.
+- **Exact arithmetic.** Every scale is a power of two and every integer stays below 2^24, so float32 holds every product and sum exactly. The model therefore equals the golden model bit for bit, provided its convolutions only multiply and add.
+  - PyTorch's NNPACK backend breaks that: it computes stride-1, undilated convolutions of a batch of 16 or more with FFT or Winograd transforms, which land a few ulps off. The v0 and v2 tests found it: conv3 values on a rounding tie rounded the other way.
+  - The model therefore runs its convolutions with NNPACK off (`exact_convs`). v1's dilated conv3 never used NNPACK; with it off, a v1 QAT step is about 10% faster.
+- **Tests.** `tests/models/test_qcnn.py` checks that every scale the model reports is an exact power of two: input, weights, accumulators, activations, pools, g and FC. It checks after calibration and after a QAT step, in both modes. It also checks that an exported profile reproduces the model's layers, logits and scores exactly for v0, v1 and v2.
+
+### D53. Calibration of the activation scales (Task 5.3)
+
+Before QAT, each activation scale is set from one pass over the fold's training windows:
+
+- Every window is used once, in table order, without augmentation, in batches of `train.batch_size`, with the model in training mode and no gradients.
+- Brevitas records the 99.999th percentile of each ReLU output per batch (its default for `Uint8ActPerTensorFixedPoint`) and averages it over the batches to give P.
+- `init_scale()` then sets the scale to 2^ceil(log2(P / 256)), and QAT learns it from there.
+
+Calibrating on all the training windows costs one inference pass and leaves nothing to tune. A config key for a smaller calibration set would have changed every config's hash, because `config_hash` covers the whole config, and so broken the hash check of the Phase 4 results. Phase 5 adds no config keys for that reason. Each fold records its validation AUC right after calibration (`calibrated_val_auc`).
+
+### D54. QAT schedule and the kept epoch (Task 5.3)
+
+- **Schedule.** QAT reuses Phase 4's `fit` (D45–D47): `train.epochs_qat` epochs (15) at `train.lr_qat` (2e-4), with a fresh AdamW at Phase 4's weight decay and batches of 256. It keeps the class-balanced sampler, the augmentation (amplitude scale and time shift) and early stopping on the fold's validation window AUC after `train.early_stop_patience` epochs (10). The validation AUC is the Brevitas model's, which for INT8 is bit-exact with the golden model.
+- **Kept epoch.** The best QAT epoch is kept. The calibrated state before the first epoch is not a candidate, so every profile is a QAT model.
+- **Seeds.** Each fold's seeds come from `SeedSequence([seed, 5, crc32(case), crc32(fold)])`, where Phase 4 uses key 4. They are the same for the INT8 and INT4 runs, which therefore differ only in bit width.
+- **Determinism.** Training runs on one CPU thread with deterministic algorithms, as in Phase 4.
+- **`fit` and `predict`.** Both now take any module, and `fit` takes optional `epochs` and `lr`. Phase 4's defaults are unchanged.
+
+### D55. The INT4 comparison run (Task 5.6)
+
+INT4 is a second QAT run with `quant.weight_bits = quant.act_bits = 4`, made in memory by `int4_config`:
+
+- **Weights.** 4-bit and narrow-range, in [-7, 7], with S_w = 2^ceil(log2(max|w| / 8)). The FC weights are 4-bit too.
+- **Activations.** 4-bit unsigned, in [0, 15], with scale 2^ceil(log2(P / 16)), rounded half up.
+- **Unchanged.** Biases stay int32, and the input stays the 8-bit x8 that N4 fixes. Everything else is the INT8 run's: the FP32 starting point, calibration, schedule and seeds.
+
+INT4 exists in software only, since the accelerator and H4 are INT8. No profile is written. Its numbers come from the Brevitas model's scores, which are exact integers times a power-of-two score scale, and its thresholds are chosen on its own validation scores. Its outputs go to `<results>/qat/<variant>/w4a4/`, next to INT8's `w8a8/`. Its results record its own config hash and the INT8 config's hash, which the FP32 models must match.
+
+### D56. Each profile's default alert threshold
+
+`default_alert_thresh` (H4) is the fold's LOSO threshold rounded down and saturated to int32. The harness chooses that threshold on smoothed golden scores, by the Phase 2 rules.
+
+For an integer score s, s > t holds exactly when s > floor(t). The window decision of N6, `score > default_alert_thresh`, therefore agrees with the harness's comparison for every window score. Smoothing over `alarms.smooth_windows` windows remains the PS software's job (Phase 11), with the same threshold.
+
+The chronological fold has no profile of its own: it uses the patient's last LOSO model (D47), whose profile carries that LOSO fold's threshold.
+
+### D57. Brevitas–golden agreement (Task 5.6)
+
+The agreement rate is counted over every LOSO test window of every trained fold. It compares the window decision of N6, `score > default_alert_thresh`, between the Brevitas score in integer units, (z1 − z0) / (S_w,fc · S_g), and the golden score.
+
+The report also gives:
+
+- the agreement of the harness's decision (smoothed score above the fold's threshold) on the same windows;
+- how many scored windows (every threshold and test row) have equal scores.
+
+The target is at least 99% (Task 5.6). With exact arithmetic (D52), the rate should be 100%.
+
+### D58. Vector file conventions (Task 5.7)
+
+- **Words.** Files are little-endian 32-bit words, as in H3 and H4.
+- **Input and flags.** `input.bin` is the H3 stream of every window, back to back. `flags.bin` holds one uint32 per window: bit 0 is `RESET_FILTER` and bit 1 is `BYPASS_FILTER` (H1).
+- **Flag semantics.**
+  - `RESET_FILTER` zeroes the filter state before the window.
+  - `BYPASS_FILTER` takes the window's input as y16 and leaves the filter state untouched, so the next filtered window continues from the state before the bypass.
+  - With both bits set, the state is zeroed and the window is bypassed.
+- **Expected outputs.**
+  - `expected_y16.bin` is packed as the input.
+  - `expected_x8.bin` holds the x8 words of `DEBUG_TAP`: time-major, channel-minor, four per word.
+  - `expected_layers.bin` holds the data words of `DEBUG_LAYERS`: conv1 and conv2 after pooling, then conv3 and g, each channel-major (D51) and each starting on a new word.
+  - The score word that `DEBUG_TAP` and `DEBUG_LAYERS` append is not repeated: it is the window's int32 in `expected_score.bin`.
+- **`meta.json`.** It records:
+  - the format version, window count, channel count and arch_id;
+  - the profile's ID and shifts, and which windows reset or bypass;
+  - the words per window of each file, the layer shapes and the layout;
+  - the set's source, and every file's size and SHA-256.
+
+  It holds no time stamps and no absolute paths, so a re-run writes the same bytes. `<results>/vectors.json` adds the provenance and one SHA-256 over every file of every set.
+
+### D59. Which vector sets (Task 5.7)
+
+- **Patient sets.** One per representative patient of the chosen run, picked by D48's rule from validation numbers only: highest, median and lowest mean validation AUC, each with its median fold. Each set is named after the case and holds that fold's profile.
+  - The 100 windows are consecutive windows of the fold's test block. They come from the raw cache as raw samples, back to back in one segment, with the filter reset on the first.
+  - Of all unbroken runs of 100, the one with the most preictal windows is used; a tie goes to the latest.
+  - The samples are raw because the IP filters them itself. The reset on window 0 makes each set independent of the windows before it.
+- **Edge sets.** Each holds 8 windows on the first patient set's profile, with the filter reset on window 0:
+  - `zeros`: all-zero input;
+  - `square`: full-scale square waves (+32767 and −32768), half-periods of 8 to 64 samples by channel;
+  - `noise`: uniform int16 noise;
+  - `impulse`: one full-scale sample per window, alternating in sign, so the filter rings into the next windows;
+  - `reset`: the synthetic EEG-like signal of Task 3.3, with a second reset on window 4;
+  - `bypass`: the same signal, with windows 4 and 5 bypassed and given int16 noise as y16.
+- **`sample`.** Committed as `vectors/sample/`: the first patient set's profile and 4 windows of the synthetic EEG-like signal, with the filter reset on the first. The input is synthetic so that no recording enters git (R14); the profile holds only weights.
+- **Randomness.** It comes from `SeedSequence([seed, 6, crc32(set name)])`.
+
+### D60. Profiles: names, IDs and one per trained model (Task 5.4)
+
+- **Names.** Each trained LOSO model gets one profile, `<results>/profiles/<case>_fold<i>.bin`, where i is its test block, as the spec names it; with D50 that is `results/ch8/profiles/`. Folds that cannot train (D28) get none.
+- **IDs.** The profile ID is the patient number × 1000 + i, following H4's example; chb23's block 4, for instance, is 23004.
+- **Checks.** Before a blob is written, it is unpacked and compared with the profile; the write is atomic and its SHA-256 is recorded. `seizure quant` checks every profile again before writing the report.
+- **Not committed.** Like the other non-JSON results (D47), the blobs are not committed. The committed set `vectors/sample/` carries the one profile that CI and the HLS testbench need; the patient sets hold raw recordings, so they stay out of git (R14).
+
+### D61. Phase 5 implementation notes
+
+- **Layer table.** `golden/arch.py` holds N9's layer table, shared by the config, the models and the blob. `golden/` therefore needs neither PyTorch nor the config, as the import rules require.
+- **`blob.unpack`.** It runs the loader's checks in H6 order (magic, version, length, arch, channels, CRC) and raises the code of the first that fails. It then validates the fields (N3–N5), including weights in [-127, 127].
+- **Integer CNN.** It computes each convolution as one matrix product over gathered windows (im2col). The product is in float64 when every partial sum is provably below 2^53, and in int64 otherwise. Every accumulator and logit is asserted to fit in int32 (N7).
+- **QAT outputs.** Each fold writes `<results>/qat/<variant>/<w8a8|w4a4>/<case>/fold_<i>/`, holding `model.pt`, `metrics.json` and `scores.npz`; each run writes its own `results.json`. Resuming follows D47, and for INT8 it also requires the profile's recorded SHA-256.
+- **FP32 checks.** QAT refuses an FP32 model whose `metrics.json` records another config hash, or whose saved variant, channel count, input shift, case or fold differ.
+- **Tests and disk.** `make test` runs `pytest --dist loadgroup`, so the Phase 5 end-to-end tests, which share one trained fixture, run on one worker. `tmp_path_retention_policy = "failed"` deletes a passing run's scratch datasets, about 2 GB with `-n auto`. Before this change, the three runs pytest keeps filled the Mac's disk on 2026-12-08. The user chose to keep the code, environment and git on the Mac, because the SU700 drive is exFAT and cannot hold their symlinks and permissions.
+
 ## Open questions
 
 I found these while transcribing the spec. CLAUDE.md says not to change contracts silently, so nothing here has been changed. Each one is to be raised when its phase starts.
@@ -475,11 +606,10 @@ I found these while transcribing the spec. CLAUDE.md says not to change contract
 | # | Phase | Question |
 |---|---|---|
 | O1 | 7–8 | Which Linux x86-64 machine runs Vivado and Vitis HLS? (HUMAN) |
-| O6 | 5, 7 | The element order inside each DEBUG_LAYERS tensor is not specified (DEBUG_TAP is time-major). Proposal: channel-major `[c][t]`, as stored in the ping-pong buffers. |
 | O7 | 7 | `hw/rtl/cycle_counter.v` is used but `hw/rtl/` is not in the layout. Proposal: add it. |
 | O8 | 8 | Names disagree. H7 and Definition of done say `seizure_accel.bit` / `.hwh` (DoD puts them in `hw/build/`), but Task 8.2 says `hw/build/out/seizure.bit`. The layout names `bd_pynqz2.tcl` and `build.tcl`, but Phase 8 names `build_bd.tcl` and `build_bitstream.tcl`. The DMA length register is 23-bit in H7 but 26-bit in Task 8.1. |
 | O9 | 9 | `board/` layout: the layout lists `driver.py`, `verify.py` and `benchmark.py`, but Phases 9–11 use `board/driver/seizure_accel.py`, `board/verify/{run_vectors,replay_stream}.py`, `board/benchmark/bench.py` and `board/demo/run_demo.py`. `_golden` lists `filter.py` (the module is `filter_fixed.py`) and also needs `fixed.py` and `alarms.py`. Register offsets come from `ip.register_map` in H1 but from generated constants in Task 9.2. The golden model's optional numba import clashes with R11 on the board. "Unpack output as H4" in Task 9.2 probably means H2. |
 | O10 | 9 | Does `make deploy` use rsync over SSH (Toolchain) or scp (Task 9.1)? |
 | O11 | 10 | The benchmark covers "1, 2, 4 and 8" channels, but H1 allows 2, 4, 6 and 8. The C baseline file is `cnn_int8.c` in the layout but `cnn_int.c` in Task 10.1. Task 10.4 says `channels.selected`, but the key is `data.channels`. |
 
-Settled on 2026-12-07: O2, the validation set (D14), and then O12, folds that lack a class, which replaced that rule (D26); O3, the Snyder example's tolerance (D27); O13, folds that cannot train (D28); O4, the filter's state bound (D37). Settled on 2026-12-08: O5, the parameter counts (D44).
+Settled on 2026-12-07: O2, the validation set (D14), and then O12, folds that lack a class, which replaced that rule (D26); O3, the Snyder example's tolerance (D27); O13, folds that cannot train (D28); O4, the filter's state bound (D37). Settled on 2026-12-08: O5, the parameter counts (D44); O6, the DEBUG_LAYERS element order (D51).

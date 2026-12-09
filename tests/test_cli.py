@@ -27,7 +27,9 @@ SPEC_SUBCOMMANDS = {
 }
 
 
-BUILT = {"download", "build-data", "baseline", "filter-golden", "train"}  # Phases 1 to 4
+BUILT = {"download", "build-data", "baseline", "filter-golden", "train", "quant", "vectors"}
+#: Built commands without --cases and --jobs.
+NO_JOBS = {"vectors"}
 EXTRA = {"config", "train-report"}  # commands SPEC.md does not list
 
 
@@ -94,14 +96,14 @@ def test_default_config_path_is_relative_to_repo_root(
 
 def test_module_entry_point(repo_root: Path) -> None:
     result = subprocess.run(
-        [sys.executable, "-m", "seizure.cli", "quant"],
+        [sys.executable, "-m", "seizure.cli", "personalize"],
         cwd=repo_root,
         capture_output=True,
         text=True,
         check=False,
     )
     assert result.returncode == EXIT_NOT_IMPLEMENTED
-    assert "Phase 5" in result.stderr
+    assert "Phase 6" in result.stderr
 
 
 @pytest.mark.parametrize(
@@ -115,7 +117,7 @@ def test_module_entry_point(repo_root: Path) -> None:
         ["--jobs", "four"],
     ],
 )
-@pytest.mark.parametrize("command", sorted(BUILT))
+@pytest.mark.parametrize("command", sorted(BUILT - NO_JOBS))
 def test_case_and_job_flags_are_checked(
     command: str, args: list[str], capsys: pytest.CaptureFixture[str]
 ) -> None:

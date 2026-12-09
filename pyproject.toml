@@ -58,6 +58,8 @@ explicit = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib", "-p", "pytester"]
+# A passing run deletes its temporary datasets (about 2 GB with -n auto); a failing run keeps them.
+tmp_path_retention_policy = "failed"
 markers = [
     "board: needs the PYNQ-Z2 board; deselected on the host",
     "vivado: needs Vivado or Vitis HLS; deselected on the host",

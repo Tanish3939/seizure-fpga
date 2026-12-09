@@ -12,6 +12,8 @@ accident.
     seizure filter-golden --jobs 4                          # filter coefficients and cache
     seizure train --jobs 8 --set train.epochs_fp32=5        # FP32 CNNs, every fold
     seizure train-report --run configs/default.yaml ...     # variant choice, Phase 4 report
+    seizure quant --jobs 4                                  # INT8 and INT4 QAT, profiles, report
+    seizure vectors                                         # golden test vectors
 """
 
 from __future__ import annotations
@@ -44,8 +46,6 @@ Handler = Callable[[Config, argparse.Namespace], int]
 
 #: Sub-commands still to be built: name -> (phase that builds it, help text).
 STUBS: dict[str, tuple[int, str]] = {
-    "quant": (5, "run QAT, export INT8 profiles and write the quantisation report"),
-    "vectors": (5, "write golden test vectors for HLS and the board"),
     "personalize": (6, "build base and per-patient profiles"),
     "report": (10, "regenerate every report from results files"),
     "external-test": (10, "run the one-time Siena external test (R7)"),
@@ -246,6 +246,44 @@ def _cmd_train_report(cfg: Config, args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_quant(cfg: Config, args: argparse.Namespace) -> int:
+    from seizure.train.quant_report import run_quant_report
+    from seizure.train.train_qat import QuantError, run_quant
+
+    try:
+        int8, int4 = run_quant(cfg, _selected_cases(cfg, args), jobs=args.jobs)
+        run_quant_report(cfg, Path(args.report))
+    except QuantError as exc:
+        print(f"seizure quant: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    a = int8["agreement"]
+    agree = a["window_decisions_agree"] / a["test_windows"] if a["test_windows"] else float("nan")
+    print(
+        f"{cfg.model.variant} on {cfg.n_channels} channels: {len(int8['exports'])} INT8 "
+        f"profiles; mean validation window AUC INT8 {int8['validation']['mean_auc']:.4f}, "
+        f"INT4 {int4['validation']['mean_auc']:.4f}; Brevitas and golden agree on "
+        f"{100 * agree:.2f}% of window decisions; report: {args.report}"
+    )
+    return 0
+
+
+def _cmd_vectors(cfg: Config, args: argparse.Namespace) -> int:
+    from seizure.data.vectors import VectorsError, run_vectors
+
+    try:
+        record = run_vectors(cfg)
+    except VectorsError as exc:
+        print(f"seizure vectors: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    sets = record["sets"]
+    print(
+        f"{len(sets)} vector sets ({', '.join(m['name'] for m in sets)}), "
+        f"{sum(m['windows'] for m in sets)} windows, in {record['vectors_dir']}/; "
+        f"sha256 over every file {record['digest_sha256']}"
+    )
+    return 0
+
+
 def _stub(name: str, phase: int) -> Handler:
     def handler(cfg: Config, args: argparse.Namespace) -> int:
         print(
@@ -367,6 +405,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="where to write the Phase 4 report (default: reports/phase4_fp32.md)",
     )
     report_cmd.set_defaults(handler=_cmd_train_report)
+    quant_cmd = sub.add_parser(
+        "quant",
+        parents=[common, jobs],
+        help="run INT8 and INT4 QAT, export INT8 profiles, write the quantisation report [Phase 5]",
+    )
+    quant_cmd.add_argument(
+        "--report",
+        default="reports/phase5_quant.md",
+        metavar="PATH",
+        help="where to write the Phase 5 report (default: reports/phase5_quant.md)",
+    )
+    quant_cmd.set_defaults(handler=_cmd_quant)
+    vectors_cmd = sub.add_parser(
+        "vectors",
+        parents=[common],
+        help="write golden test vectors for HLS and the board [Phase 5]",
+    )
+    vectors_cmd.set_defaults(handler=_cmd_vectors)
 
     for name, (phase, text) in STUBS.items():
         stub_cmd = sub.add_parser(name, parents=[common], help=f"{text} [Phase {phase}]")
