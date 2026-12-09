@@ -452,6 +452,22 @@ On 2026-12-08 the user settled O5. The Task 4.2 test counts the weights and bias
 - **Recording the choice.** `seizure train-report` (`make train-report`) reads only the runs' validation sections. It writes `results/fp32/selection.json` with a SHA-256 over the rule, each run's numbers and the choice, then stops with status 4 and prints the decision entry to add. It writes the report and its test tables only once `docs/decisions.md` at HEAD quotes the first 16 hex digits of that hash. The report names the oldest commit whose diff contains the hash (`git log -S`), so git history shows the choice before the test tables. That entry will be D49.
 - **Training curves (Task 4.5).** The three representative patients of the chosen run are those with the highest, the median (the ⌈n/2⌉-th highest) and the lowest mean validation AUC over their folds. For each, the plotted fold is the one whose validation AUC is the patient's median in the same sense. Ties go to the earlier name. Like the choice, this uses validation numbers only.
 
+### D49. Variant chosen: v1 with 8 channels (Task 4.4)
+
+Chosen variant: **v1, 8 channels**, by the rule of D48 (highest mean validation window AUC over the trained folds of all included patients (each fold's best epoch); a tie goes to fewer parameters, then fewer channels).
+
+| Run | Parameters | Trained folds | Mean validation window AUC |
+|---|---:|---:|---:|
+| v0, 4 channels | 6,226 | 79 | 0.7573 |
+| v1, 4 channels | 8,274 | 79 | 0.7586 |
+| v2, 4 channels | 7,762 | 79 | 0.7673 |
+| v1, 8 channels (chosen) | 8,722 | 79 | 0.7763 |
+
+Selection sha256 `ff266b5c554f40f8` (`seizure train-report`, git commit `75ca98cbcf1d`). No test result was read to make this choice.
+
+- **Runs.** All four were trained with `make train` at commit `75ca98c` on 2026-12-08, on the data on the SU700 drive (`configs/experiments/external_v0.yaml`, `external_data.yaml`, `external_v2.yaml` and `external_ch8.yaml`). Each trained the same 79 models in 16 cases and skipped the same two chb23 folds (D28). `results/fp32/selection.json` holds every run's numbers and the full hash.
+- **Recorded before the test tables.** This entry is committed before `seizure train-report` writes `reports/phase4_fp32.md`; until then the command stops with status 4 (D48).
+
 ## Open questions
 
 I found these while transcribing the spec. CLAUDE.md says not to change contracts silently, so nothing here has been changed. Each one is to be raised when its phase starts.

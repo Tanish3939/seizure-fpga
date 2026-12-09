@@ -1,0 +1,55 @@
+{
+ "rule": "highest mean validation window AUC over the trained folds of all included patients (each fold's best epoch); a tie goes to fewer parameters, then fewer channels",
+ "runs": [
+  {
+   "run": "v0, 4 channels",
+   "config_sha256": "ef781f369bc49c4db16a9299b59399b213c114eeeaed915b8c8b396523d5b7df",
+   "git_commit": "75ca98cbcf1d",
+   "variant": "v0",
+   "n_channels": 4,
+   "parameters": 6226,
+   "macs": 376896,
+   "receptive_field": 65,
+   "n_folds": 79,
+   "mean_val_auc": 0.7572916491660373
+  },
+  {
+   "run": "v1, 4 channels",
+   "config_sha256": "b47a15e91eec8611a83ef668bb41524130d8bb7cc7f91ded952bb80c08455bb1",
+   "git_commit": "75ca98cbcf1d",
+   "variant": "v1",
+   "n_channels": 4,
+   "parameters": 8274,
+   "macs": 442432,
+   "receptive_field": 289,
+   "n_folds": 79,
+   "mean_val_auc": 0.7585967274123526
+  },
+  {
+   "run": "v2, 4 channels",
+   "config_sha256": "1244eeb891762e5821823ed3cd4947e7d8449d0169910a76f3e28c56b5c4314b",
+   "git_commit": "75ca98cbcf1d",
+   "variant": "v2",
+   "n_channels": 4,
+   "parameters": 7762,
+   "macs": 770112,
+   "receptive_field": 89,
+   "n_folds": 79,
+   "mean_val_auc": 0.7672854266546781
+  },
+  {
+   "run": "v1, 8 channels",
+   "config_sha256": "24f45056ff9ef374192146bd9dd0de0b2f769d80b1441d9d19dd5c63f077b695",
+   "git_commit": "75ca98cbcf1d",
+   "variant": "v1",
+   "n_channels": 8,
+   "parameters": 8722,
+   "macs": 557120,
+   "receptive_field": 289,
+   "n_folds": 79,
+   "mean_val_auc": 0.7763228251292217
+  }
+ ],
+ "chosen": "v1, 8 channels",
+ "sha256": "ff266b5c554f40f82cfa97fefa58b3f4ef6efdda1adb7bd079ff659cc1c8e7e5"
+}
