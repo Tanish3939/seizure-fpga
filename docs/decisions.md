@@ -516,6 +516,7 @@ Calibrating on all the training windows costs one inference pass and leaves noth
 - **Seeds.** Each fold's seeds come from `SeedSequence([seed, 5, crc32(case), crc32(fold)])`, where Phase 4 uses key 4. They are the same for the INT8 and INT4 runs, which therefore differ only in bit width.
 - **Determinism.** Training runs on one CPU thread with deterministic algorithms, as in Phase 4.
 - **`fit` and `predict`.** Both now take any module, and `fit` takes optional `epochs` and `lr`. Phase 4's defaults are unchanged.
+- **Result (2026-12-09).** On the chosen run, INT8 calibration alone kept FP32's validation AUC (median change −0.0002 over 79 folds). The kept QAT epoch then scored below the calibrated state in 65 folds (median −0.012; mean 0.7505 against 0.7752). Part of that gap is selection, since FP32's kept epoch, and so the calibrated state, was chosen on the same validation data. The rule was fixed before the run, so it stays; changing it would mean re-running `make quant` (about 6 h) and `make vectors`. For INT4, QAT raised the calibrated validation AUC in 54 of 79 folds.
 
 ### D55. The INT4 comparison run (Task 5.6)
 
