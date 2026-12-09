@@ -459,9 +459,8 @@ def render_fp32_report(
         "and the lowest. For each, the fold whose "
         "validation AUC is that patient's median. Training loss is measured on the augmented, "
         "class-balanced draws; validation loss on the validation windows as they are. The "
-        "dotted line marks the kept epoch; training stopped "
-        f"{_epochs(t['early_stop_patience'])} without improvement later, or at the epoch "
-        "limit.",
+        "dotted line marks the kept epoch; training stopped after "
+        f"{_epochs(t['early_stop_patience'])} without improvement, or at the epoch limit.",
         "",
         "| Patient | Role | Mean validation AUC | Fold | Epochs run | Kept epoch |",
         "|---|---|---:|---|---:|---:|",
