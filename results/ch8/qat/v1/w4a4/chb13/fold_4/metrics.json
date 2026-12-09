@@ -1,0 +1,181 @@
+{
+ "config_sha256": "b0d056bd79cf1e37c907283e086d2073bff9a873456f39b21169daae15bd237f",
+ "git_commit": "ee7cf11e73f0",
+ "seed": 1234,
+ "generated_utc": "2026-12-09T09:06:13+00:00",
+ "note": "Research demonstrator, not a medical device.",
+ "case": "chb13",
+ "fold": "loso_04",
+ "folds": [
+  "loso_04",
+  "chronological"
+ ],
+ "test_block": 4,
+ "variant": "v1",
+ "n_channels": 8,
+ "input_shift": 3,
+ "weight_bits": 4,
+ "act_bits": 4,
+ "seeds": {
+  "python": 5587894131587477699,
+  "torch": 319960025922138320,
+  "augment": 647430945105049950,
+  "sampler": 3227258991370053230
+ },
+ "fp32_model_sha256": "d23a0f9c3b227da91e7e112456000177145d7703d0485fca6a1468191e1dc8ab",
+ "train_windows": {
+  "preictal": 4497,
+  "interictal": 40425
+ },
+ "val_windows": {
+  "preictal": 1499,
+  "interictal": 13475
+ },
+ "calibration_batches": 176,
+ "calibrated_val_auc": 0.668649476893068,
+ "epochs_run": 11,
+ "best_epoch": 1,
+ "best_val_auc": 0.8351554592362751,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 0.4568362932710782,
+   "val_loss": 3.162707938551823,
+   "val_auc": 0.8351554592362751,
+   "seconds": 45.90895429199736
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.3091905650281666,
+   "val_loss": 2.4328587031323043,
+   "val_auc": 0.7745069625885408,
+   "seconds": 44.57000875000085
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.2654096108573632,
+   "val_loss": 2.329694093459914,
+   "val_auc": 0.7917224469992983,
+   "seconds": 43.93299825000577
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.23624259353289062,
+   "val_loss": 2.0885487318643983,
+   "val_auc": 0.7660391528799039,
+   "seconds": 47.91787570799352
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.22634156513822337,
+   "val_loss": 2.0872229312057566,
+   "val_auc": 0.7321935340938486,
+   "seconds": 42.16509016600321
+  },
+  {
+   "epoch": 6,
+   "train_loss": 0.21375445942012344,
+   "val_loss": 1.8435460983934653,
+   "val_auc": 0.8032579542824467,
+   "seconds": 42.207412167001166
+  },
+  {
+   "epoch": 7,
+   "train_loss": 0.21263267482984555,
+   "val_loss": 2.2543981834137505,
+   "val_auc": 0.7291834878168625,
+   "seconds": 41.44073416599713
+  },
+  {
+   "epoch": 8,
+   "train_loss": 0.21448287201235033,
+   "val_loss": 1.584904100701633,
+   "val_auc": 0.7583588811836215,
+   "seconds": 43.347629249998135
+  },
+  {
+   "epoch": 9,
+   "train_loss": 0.20137537034837716,
+   "val_loss": 2.3456060491831674,
+   "val_auc": 0.7393380621094335,
+   "seconds": 43.38736529200105
+  },
+  {
+   "epoch": 10,
+   "train_loss": 0.19899020853760585,
+   "val_loss": 2.5122190964338187,
+   "val_auc": 0.7140280533342575,
+   "seconds": 42.051061292004306
+  },
+  {
+   "epoch": 11,
+   "train_loss": 0.1933357046848997,
+   "val_loss": 2.5565396524548802,
+   "val_auc": 0.753497136619218,
+   "seconds": 41.85872391599696
+  }
+ ],
+ "scales_log2": {
+  "in1": 0,
+  "w1": -7,
+  "out1": 0,
+  "in2": 0,
+  "w2": -4,
+  "out2": -1,
+  "in3": -1,
+  "w3": -3,
+  "out3": 0,
+  "g": 0,
+  "w_fc": -3
+ },
+ "score_scale_log2": -3,
+ "torch": "2.15.0",
+ "brevitas": "0.13.4",
+ "device": "cpu",
+ "threads": 1,
+ "seconds": 530.4661532500031,
+ "evaluations": [
+  {
+   "case": "chb13",
+   "fold": "loso_04",
+   "scheme": "loso",
+   "test_block": 4,
+   "threshold": 73.43333333333334,
+   "threshold_source": "validation",
+   "threshold_interictal_h": 3.7444444444444445,
+   "threshold_false_alarms": 0,
+   "val_interictal_h": 3.7444444444444445,
+   "n_seizures": 1,
+   "n_predicted": 0,
+   "false_alarms": 0,
+   "interictal_h": 0.0,
+   "fpr_per_h": null,
+   "test_h": 2.6744444444444446,
+   "tiw": 0.18695471541337766,
+   "alarm_times": [
+    204954.0
+   ]
+  },
+  {
+   "case": "chb13",
+   "fold": "chronological",
+   "scheme": "chronological",
+   "test_block": 4,
+   "threshold": 73.43333333333334,
+   "threshold_source": "validation",
+   "threshold_interictal_h": 3.7444444444444445,
+   "threshold_false_alarms": 0,
+   "val_interictal_h": 3.7444444444444445,
+   "n_seizures": 1,
+   "n_predicted": 0,
+   "false_alarms": 0,
+   "interictal_h": 0.0,
+   "fpr_per_h": null,
+   "test_h": 2.6744444444444446,
+   "tiw": 0.18695471541337766,
+   "alarm_times": [
+    204954.0
+   ]
+  }
+ ]
+}

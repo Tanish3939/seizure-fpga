@@ -1,0 +1,107 @@
+{
+ "format": 1,
+ "name": "sample",
+ "description": "4 windows of the synthetic EEG-like signal (Task 3.3), filter reset on the first; committed for CI and the HLS testbench",
+ "windows": 4,
+ "n_channels": 8,
+ "window_samples": 512,
+ "arch_id": 1,
+ "profile_id": 23002,
+ "input_shift": 3,
+ "shifts": [
+  6,
+  6,
+  7
+ ],
+ "default_alert_thresh": 3291,
+ "flags": {
+  "RESET_FILTER": 1,
+  "BYPASS_FILTER": 2,
+  "reset_windows": [
+   0
+  ],
+  "bypass_windows": []
+ },
+ "words_per_window": {
+  "input": 2048,
+  "expected_y16": 2048,
+  "expected_x8": 1024,
+  "expected_layers": 1032,
+  "expected_score": 1
+ },
+ "layers": {
+  "order": [
+   "conv1",
+   "conv2",
+   "conv3",
+   "g"
+  ],
+  "shapes": {
+   "conv1": [
+    16,
+    128
+   ],
+   "conv2": [
+    32,
+    32
+   ],
+   "conv3": [
+    32,
+    32
+   ],
+   "g": [
+    32
+   ]
+  },
+  "words": [
+   512,
+   256,
+   256,
+   8
+  ],
+  "element_order": "channel-major [c][t] (D51)"
+ },
+ "layout": {
+  "input.bin": "H3: per window, for t, for c, int16; two per word, first in bits 15:0",
+  "flags.bin": "uint32 per window; bit0 RESET_FILTER, bit1 BYPASS_FILTER (H1)",
+  "expected_y16.bin": "FILTER_ONLY output, packed as input.bin",
+  "expected_x8.bin": "DEBUG_TAP x8 words: per window, for t, for c, int8; four per word, first in bits 7:0",
+  "expected_layers.bin": "DEBUG_LAYERS data words: conv1-pool, conv2-pool, conv3, g; uint8 channel-major, four per word, each tensor on a new word",
+  "expected_score.bin": "int32 score per window; the score word of DEBUG_TAP and DEBUG_LAYERS"
+ },
+ "source": {
+  "kind": "sample",
+  "profile_from": "chb23",
+  "profile_fold": "loso_02"
+ },
+ "files": {
+  "profile.bin": {
+   "bytes": 9068,
+   "sha256": "30048339bc4e671dd4141cb036653dadd609a01db07c5f9959742a5acbeda014"
+  },
+  "input.bin": {
+   "bytes": 32768,
+   "sha256": "e12997b79c23e54905ee897f92384f26937c928724eb01b63b4eee3edc9d83f3"
+  },
+  "flags.bin": {
+   "bytes": 16,
+   "sha256": "4cbbd8ca5215b8d161aec181a74b694f4e24b001d5b081dc0030ed797a8973e0"
+  },
+  "expected_y16.bin": {
+   "bytes": 32768,
+   "sha256": "4b30bdc1f3f70f7b45cf6140d6d47221ac29f40190855a0afd6017ac6835ac92"
+  },
+  "expected_x8.bin": {
+   "bytes": 16384,
+   "sha256": "555e0258b27e8ef29ef5c6e35587f65988ec24251fad659b89cc53efcba651d5"
+  },
+  "expected_layers.bin": {
+   "bytes": 16512,
+   "sha256": "6a4166b24c74051c69ba4dec2300d042359f2891897bc8132005699a683e884f"
+  },
+  "expected_score.bin": {
+   "bytes": 16,
+   "sha256": "e6fd49b601baa9ff5d4ad78f4405f11aad63d75b35b0199ca6c32acefcc7b748"
+  }
+ }
+}

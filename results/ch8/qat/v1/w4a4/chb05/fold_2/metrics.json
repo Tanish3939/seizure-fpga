@@ -1,0 +1,184 @@
+{
+ "config_sha256": "b0d056bd79cf1e37c907283e086d2073bff9a873456f39b21169daae15bd237f",
+ "git_commit": "ee7cf11e73f0",
+ "seed": 1234,
+ "generated_utc": "2026-12-09T10:02:57+00:00",
+ "note": "Research demonstrator, not a medical device.",
+ "case": "chb05",
+ "fold": "loso_02",
+ "folds": [
+  "loso_02"
+ ],
+ "test_block": 2,
+ "variant": "v1",
+ "n_channels": 8,
+ "input_shift": 4,
+ "weight_bits": 4,
+ "act_bits": 4,
+ "seeds": {
+  "python": 4772496806261950517,
+  "torch": 6676397135876985206,
+  "augment": 3954585372226446302,
+  "sampler": 3267255859021439904
+ },
+ "fp32_model_sha256": "005524a9869bcc7b4e55e4a2f2ed0117cea2419666999c3cf232029d20497cd7",
+ "train_windows": {
+  "preictal": 3844,
+  "interictal": 38664
+ },
+ "val_windows": {
+  "preictal": 1499,
+  "interictal": 12888
+ },
+ "calibration_batches": 167,
+ "calibrated_val_auc": 0.7691207546185352,
+ "epochs_run": 14,
+ "best_epoch": 4,
+ "best_val_auc": 0.8816967622528407,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 0.34763818497467974,
+   "val_loss": 0.28941312468954244,
+   "val_auc": 0.8465469065037772,
+   "seconds": 39.91729141700489
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.33243268932696735,
+   "val_loss": 0.29629771263826266,
+   "val_auc": 0.8531843492599451,
+   "seconds": 39.14074487501057
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.3326825855244268,
+   "val_loss": 0.31152596012666195,
+   "val_auc": 0.8375901542472552,
+   "seconds": 39.83230087500124
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.3214719061979606,
+   "val_loss": 0.2618603512469728,
+   "val_auc": 0.8816967622528407,
+   "seconds": 40.562046459002886
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.31412777255852853,
+   "val_loss": 0.30857893135811626,
+   "val_auc": 0.8443487464641232,
+   "seconds": 40.15536920899467
+  },
+  {
+   "epoch": 6,
+   "train_loss": 0.3083448414437082,
+   "val_loss": 0.36994233664689424,
+   "val_auc": 0.8522190098592524,
+   "seconds": 40.327692375009065
+  },
+  {
+   "epoch": 7,
+   "train_loss": 0.30132852363611107,
+   "val_loss": 0.33774080340787865,
+   "val_auc": 0.8480510129036987,
+   "seconds": 41.261693082997226
+  },
+  {
+   "epoch": 8,
+   "train_loss": 0.3026473181143612,
+   "val_loss": 0.28594406227625674,
+   "val_auc": 0.857932574747742,
+   "seconds": 42.80629508300626
+  },
+  {
+   "epoch": 9,
+   "train_loss": 0.3008912493343063,
+   "val_loss": 0.267309831563714,
+   "val_auc": 0.8730886285042501,
+   "seconds": 38.16317354100465
+  },
+  {
+   "epoch": 10,
+   "train_loss": 0.29586363721288716,
+   "val_loss": 0.28123135472915,
+   "val_auc": 0.8721804345872626,
+   "seconds": 42.59688262500276
+  },
+  {
+   "epoch": 11,
+   "train_loss": 0.2914409222568743,
+   "val_loss": 0.3277773624779973,
+   "val_auc": 0.8432132646676513,
+   "seconds": 41.706406000012066
+  },
+  {
+   "epoch": 12,
+   "train_loss": 0.28717151777230754,
+   "val_loss": 0.29768928991312316,
+   "val_auc": 0.8612229433733807,
+   "seconds": 43.31174537500192
+  },
+  {
+   "epoch": 13,
+   "train_loss": 0.28482320321487375,
+   "val_loss": 0.2902959072043833,
+   "val_auc": 0.8589819759831612,
+   "seconds": 42.09463187499205
+  },
+  {
+   "epoch": 14,
+   "train_loss": 0.28622301939324174,
+   "val_loss": 0.3062717786149799,
+   "val_auc": 0.8497023569199247,
+   "seconds": 40.45962291699834
+  }
+ ],
+ "scales_log2": {
+  "in1": 0,
+  "w1": -7,
+  "out1": 0,
+  "in2": 0,
+  "w2": -4,
+  "out2": 0,
+  "in3": 0,
+  "w3": -4,
+  "out3": -1,
+  "g": -1,
+  "w_fc": -4
+ },
+ "score_scale_log2": -5,
+ "torch": "2.15.0",
+ "brevitas": "0.13.4",
+ "device": "cpu",
+ "threads": 1,
+ "seconds": 605.9935953329987,
+ "evaluations": [
+  {
+   "case": "chb05",
+   "fold": "loso_02",
+   "scheme": "loso",
+   "test_block": 2,
+   "threshold": -23.9,
+   "threshold_source": "validation",
+   "threshold_interictal_h": 3.581111111111111,
+   "threshold_false_alarms": 0,
+   "val_interictal_h": 3.581111111111111,
+   "n_seizures": 1,
+   "n_predicted": 1,
+   "false_alarms": 0,
+   "interictal_h": 0.0,
+   "fpr_per_h": null,
+   "test_h": 2.16,
+   "tiw": 0.9934413580246914,
+   "alarm_times": [
+    50500.0,
+    52301.0,
+    54182.0,
+    55982.0,
+    57791.0
+   ]
+  }
+ ]
+}

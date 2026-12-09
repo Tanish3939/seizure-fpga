@@ -1,0 +1,181 @@
+{
+ "config_sha256": "b0d056bd79cf1e37c907283e086d2073bff9a873456f39b21169daae15bd237f",
+ "git_commit": "ee7cf11e73f0",
+ "seed": 1234,
+ "generated_utc": "2026-12-09T06:39:24+00:00",
+ "note": "Research demonstrator, not a medical device.",
+ "case": "chb04",
+ "fold": "loso_02",
+ "folds": [
+  "loso_02"
+ ],
+ "test_block": 2,
+ "variant": "v1",
+ "n_channels": 8,
+ "input_shift": 5,
+ "weight_bits": 4,
+ "act_bits": 4,
+ "seeds": {
+  "python": 7957338684224802316,
+  "torch": 8098262142714498615,
+  "augment": 8967431230496581816,
+  "sampler": 9109530974293466749
+ },
+ "fp32_model_sha256": "b62aefec3709711a407fed03e3dc457ab50fecbbe3a8d2f8e5b88da4478187e1",
+ "train_windows": {
+  "preictal": 2998,
+  "interictal": 275793
+ },
+ "val_windows": {
+  "preictal": 899,
+  "interictal": 91931
+ },
+ "calibration_batches": 1090,
+ "calibrated_val_auc": 0.3857916046697934,
+ "epochs_run": 14,
+ "best_epoch": 4,
+ "best_val_auc": 0.6661683160856884,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 0.6244798477343879,
+   "val_loss": 0.2214935328109529,
+   "val_auc": 0.6149353515354149,
+   "seconds": 177.18062787500094
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.29646635271605115,
+   "val_loss": 0.39182043966260255,
+   "val_auc": 0.6268968726109316,
+   "seconds": 182.85061033300008
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.2669153834048279,
+   "val_loss": 0.3084559189635054,
+   "val_auc": 0.6386609430400652,
+   "seconds": 181.36845987499692
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.2511114434833167,
+   "val_loss": 0.2142692482292967,
+   "val_auc": 0.6661683160856884,
+   "seconds": 219.76614233400323
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.22592394206175415,
+   "val_loss": 0.1966092101358769,
+   "val_auc": 0.6341775604324996,
+   "seconds": 225.51902325000265
+  },
+  {
+   "epoch": 6,
+   "train_loss": 0.2215125853472473,
+   "val_loss": 0.30884266320865217,
+   "val_auc": 0.6365448628232552,
+   "seconds": 282.36801824999566
+  },
+  {
+   "epoch": 7,
+   "train_loss": 0.22494963392890635,
+   "val_loss": 0.22170495067474388,
+   "val_auc": 0.6353248517178135,
+   "seconds": 278.5437707920064
+  },
+  {
+   "epoch": 8,
+   "train_loss": 0.20650035884431645,
+   "val_loss": 0.18702713837850124,
+   "val_auc": 0.6334322669748117,
+   "seconds": 274.1599269169965
+  },
+  {
+   "epoch": 9,
+   "train_loss": 0.20541503564673574,
+   "val_loss": 0.22247580058048425,
+   "val_auc": 0.619228295332831,
+   "seconds": 277.7215872499946
+  },
+  {
+   "epoch": 10,
+   "train_loss": 0.20374723093933744,
+   "val_loss": 0.28309670546619103,
+   "val_auc": 0.6392780874769585,
+   "seconds": 285.4582396249898
+  },
+  {
+   "epoch": 11,
+   "train_loss": 0.196009903721968,
+   "val_loss": 0.27657566947900025,
+   "val_auc": 0.609047381367142,
+   "seconds": 290.89620899999863
+  },
+  {
+   "epoch": 12,
+   "train_loss": 0.19289151623132997,
+   "val_loss": 0.14442850546655528,
+   "val_auc": 0.6252999102714858,
+   "seconds": 299.85792499998934
+  },
+  {
+   "epoch": 13,
+   "train_loss": 0.19046263153011522,
+   "val_loss": 0.16509489237998923,
+   "val_auc": 0.6019769397343505,
+   "seconds": 267.57262695800455
+  },
+  {
+   "epoch": 14,
+   "train_loss": 0.19223618650110702,
+   "val_loss": 0.29178351480668313,
+   "val_auc": 0.6313713618627909,
+   "seconds": 290.4113530839968
+  }
+ ],
+ "scales_log2": {
+  "in1": 0,
+  "w1": -7,
+  "out1": -1,
+  "in2": -1,
+  "w2": -4,
+  "out2": -2,
+  "in3": -2,
+  "w3": -1,
+  "out3": -1,
+  "g": -1,
+  "w_fc": -3
+ },
+ "score_scale_log2": -4,
+ "torch": "2.15.0",
+ "brevitas": "0.13.4",
+ "device": "cpu",
+ "threads": 1,
+ "seconds": 3690.7405790839985,
+ "evaluations": [
+  {
+   "case": "chb04",
+   "fold": "loso_02",
+   "scheme": "loso",
+   "test_block": 2,
+   "threshold": 214.83333333333334,
+   "threshold_source": "validation",
+   "threshold_interictal_h": 25.537777777777777,
+   "threshold_false_alarms": 0,
+   "val_interictal_h": 25.537777777777777,
+   "n_seizures": 1,
+   "n_predicted": 0,
+   "false_alarms": 2,
+   "interictal_h": 29.240555555555556,
+   "fpr_per_h": 0.06839815324986226,
+   "test_h": 33.01555555555556,
+   "tiw": 0.019283839267685267,
+   "alarm_times": [
+    251893.0,
+    253907.0
+   ]
+  }
+ ]
+}

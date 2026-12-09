@@ -1,0 +1,185 @@
+{
+ "config_sha256": "b0d056bd79cf1e37c907283e086d2073bff9a873456f39b21169daae15bd237f",
+ "git_commit": "ee7cf11e73f0",
+ "seed": 1234,
+ "generated_utc": "2026-12-09T09:02:21+00:00",
+ "note": "Research demonstrator, not a medical device.",
+ "case": "chb06",
+ "fold": "loso_05",
+ "folds": [
+  "loso_05"
+ ],
+ "test_block": 5,
+ "variant": "v1",
+ "n_channels": 8,
+ "input_shift": 3,
+ "weight_bits": 4,
+ "act_bits": 4,
+ "seeds": {
+  "python": 7167746006373307545,
+  "torch": 5996543704992476123,
+  "augment": 1674344762251128526,
+  "sampler": 1542302474950076171
+ },
+ "fp32_model_sha256": "6a9b32b757fff81f3bf9b1fc6cc1a78f851a4b2a60ed331031a64dae6c717acf",
+ "train_windows": {
+  "preictal": 8852,
+  "interictal": 48195
+ },
+ "val_windows": {
+  "preictal": 4456,
+  "interictal": 16065
+ },
+ "calibration_batches": 223,
+ "calibrated_val_auc": 0.5893856295759876,
+ "epochs_run": 15,
+ "best_epoch": 12,
+ "best_val_auc": 0.5226656281902349,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 0.5277415481278557,
+   "val_loss": 1.023839149830152,
+   "val_auc": 0.3632431239002682,
+   "seconds": 54.650478958996246
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.5155209108824308,
+   "val_loss": 0.9766252814291467,
+   "val_auc": 0.439717560672783,
+   "seconds": 54.32669724999869
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.5111679168416776,
+   "val_loss": 0.8713033198497023,
+   "val_auc": 0.46228057750129775,
+   "seconds": 54.87508650000382
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.5076328308194212,
+   "val_loss": 0.9228790671346387,
+   "val_auc": 0.4133274285177865,
+   "seconds": 54.64239466699655
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.5055302155784342,
+   "val_loss": 0.9670612823544327,
+   "val_auc": 0.35401994729669245,
+   "seconds": 58.32616937501007
+  },
+  {
+   "epoch": 6,
+   "train_loss": 0.4998997540148535,
+   "val_loss": 0.9514149355903471,
+   "val_auc": 0.47581215310780206,
+   "seconds": 56.55082916699757
+  },
+  {
+   "epoch": 7,
+   "train_loss": 0.5000195483560639,
+   "val_loss": 0.8770326534725004,
+   "val_auc": 0.4465453755809127,
+   "seconds": 56.78093804100354
+  },
+  {
+   "epoch": 8,
+   "train_loss": 0.4983516711883587,
+   "val_loss": 0.8149997671586566,
+   "val_auc": 0.4596336569736612,
+   "seconds": 56.61991937500716
+  },
+  {
+   "epoch": 9,
+   "train_loss": 0.4955523761532393,
+   "val_loss": 0.9199296174170905,
+   "val_auc": 0.38534439309336344,
+   "seconds": 56.173478334007086
+  },
+  {
+   "epoch": 10,
+   "train_loss": 0.4933336139365764,
+   "val_loss": 0.9319107072766161,
+   "val_auc": 0.39973167104463964,
+   "seconds": 53.382159875007346
+  },
+  {
+   "epoch": 11,
+   "train_loss": 0.4902921275135294,
+   "val_loss": 0.8778697260580625,
+   "val_auc": 0.4579672962342727,
+   "seconds": 56.66028179199202
+  },
+  {
+   "epoch": 12,
+   "train_loss": 0.4864976038211363,
+   "val_loss": 0.7486699248700979,
+   "val_auc": 0.5226656281902349,
+   "seconds": 55.25285695800267
+  },
+  {
+   "epoch": 13,
+   "train_loss": 0.4913442464167955,
+   "val_loss": 0.9150054200711838,
+   "val_auc": 0.3851131386127162,
+   "seconds": 55.18605129100615
+  },
+  {
+   "epoch": 14,
+   "train_loss": 0.4882448722593711,
+   "val_loss": 1.0066873667434284,
+   "val_auc": 0.3526700117509601,
+   "seconds": 54.05816679200507
+  },
+  {
+   "epoch": 15,
+   "train_loss": 0.4800331242686704,
+   "val_loss": 0.8244062696688996,
+   "val_auc": 0.4720498133424525,
+   "seconds": 54.91330845901393
+  }
+ ],
+ "scales_log2": {
+  "in1": 0,
+  "w1": -8,
+  "out1": -1,
+  "in2": -1,
+  "w2": -4,
+  "out2": -1,
+  "in3": -1,
+  "w3": -4,
+  "out3": -1,
+  "g": -1,
+  "w_fc": -4
+ },
+ "score_scale_log2": -5,
+ "torch": "2.15.0",
+ "brevitas": "0.13.4",
+ "device": "cpu",
+ "threads": 1,
+ "seconds": 898.8911357080069,
+ "evaluations": [
+  {
+   "case": "chb06",
+   "fold": "loso_05",
+   "scheme": "loso",
+   "test_block": 5,
+   "threshold": 74.3,
+   "threshold_source": "validation",
+   "threshold_interictal_h": 4.462777777777778,
+   "threshold_false_alarms": 0,
+   "val_interictal_h": 4.462777777777778,
+   "n_seizures": 1,
+   "n_predicted": 0,
+   "false_alarms": 0,
+   "interictal_h": 6.709444444444444,
+   "fpr_per_h": 0.0,
+   "test_h": 12.46,
+   "tiw": 0.0,
+   "alarm_times": []
+  }
+ ]
+}

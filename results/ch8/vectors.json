@@ -1,0 +1,1129 @@
+{
+ "config_sha256": "24f45056ff9ef374192146bd9dd0de0b2f769d80b1441d9d19dd5c63f077b695",
+ "git_commit": "ee7cf11e73f0",
+ "seed": 1234,
+ "generated_utc": "2026-12-09T10:49:26+00:00",
+ "vectors_dir": "vectors",
+ "digest_sha256": "4a8a603a7425cde24a92fb27c3495ed176cbe1e34ad45f7723d488c3ef3ed125",
+ "sets": [
+  {
+   "format": 1,
+   "name": "chb23",
+   "description": "chb23 (highest mean validation AUC, D48), fold loso_02: 100 consecutive test windows of raw samples, 100 of them preictal",
+   "windows": 100,
+   "n_channels": 8,
+   "window_samples": 512,
+   "arch_id": 1,
+   "profile_id": 23002,
+   "input_shift": 3,
+   "shifts": [
+    6,
+    6,
+    7
+   ],
+   "default_alert_thresh": 3291,
+   "flags": {
+    "RESET_FILTER": 1,
+    "BYPASS_FILTER": 2,
+    "reset_windows": [
+     0
+    ],
+    "bypass_windows": []
+   },
+   "words_per_window": {
+    "input": 2048,
+    "expected_y16": 2048,
+    "expected_x8": 1024,
+    "expected_layers": 1032,
+    "expected_score": 1
+   },
+   "layers": {
+    "order": [
+     "conv1",
+     "conv2",
+     "conv3",
+     "g"
+    ],
+    "shapes": {
+     "conv1": [
+      16,
+      128
+     ],
+     "conv2": [
+      32,
+      32
+     ],
+     "conv3": [
+      32,
+      32
+     ],
+     "g": [
+      32
+     ]
+    },
+    "words": [
+     512,
+     256,
+     256,
+     8
+    ],
+    "element_order": "channel-major [c][t] (D51)"
+   },
+   "layout": {
+    "input.bin": "H3: per window, for t, for c, int16; two per word, first in bits 15:0",
+    "flags.bin": "uint32 per window; bit0 RESET_FILTER, bit1 BYPASS_FILTER (H1)",
+    "expected_y16.bin": "FILTER_ONLY output, packed as input.bin",
+    "expected_x8.bin": "DEBUG_TAP x8 words: per window, for t, for c, int8; four per word, first in bits 7:0",
+    "expected_layers.bin": "DEBUG_LAYERS data words: conv1-pool, conv2-pool, conv3, g; uint8 channel-major, four per word, each tensor on a new word",
+    "expected_score.bin": "int32 score per window; the score word of DEBUG_TAP and DEBUG_LAYERS"
+   },
+   "source": {
+    "kind": "patient",
+    "role": "highest",
+    "case": "chb23",
+    "fold": "loso_02",
+    "test_block": 2,
+    "file": "chb23_08.edf",
+    "start_sample": 1178624,
+    "end_sample": 1229824,
+    "start_s_in_file": 4604.0,
+    "stream_rows": [
+     7325,
+     7425
+    ],
+    "labels": {
+     "preictal": 100,
+     "interictal": 0,
+     "unlabelled": 0
+    }
+   },
+   "files": {
+    "profile.bin": {
+     "bytes": 9068,
+     "sha256": "30048339bc4e671dd4141cb036653dadd609a01db07c5f9959742a5acbeda014"
+    },
+    "input.bin": {
+     "bytes": 819200,
+     "sha256": "7c5df9f7f39c1670e5a0fabcb098112e4dbfe08b00163bac2df29b564ee4c96a"
+    },
+    "flags.bin": {
+     "bytes": 400,
+     "sha256": "403b2b430d3572bfd207f6603496a495b437a4879be900f84793fdb48421a75d"
+    },
+    "expected_y16.bin": {
+     "bytes": 819200,
+     "sha256": "2cd10f598a0ee1c8ab1857cede014adae56f39952ceb947fb7129a0f2b117947"
+    },
+    "expected_x8.bin": {
+     "bytes": 409600,
+     "sha256": "75a6e81e3584d38dbba0617003fa2980c5f72895e9905ca7c22e1dfd5b23891a"
+    },
+    "expected_layers.bin": {
+     "bytes": 412800,
+     "sha256": "6f869ce603c70c1162e54b10af73a27c15d2c38510421d093d80940d6a880776"
+    },
+    "expected_score.bin": {
+     "bytes": 400,
+     "sha256": "089be9630fa871a0cab87372df4f953ada67a6a7e7a00f7e66c0c7e0856f5ab5"
+    }
+   }
+  },
+  {
+   "format": 1,
+   "name": "chb07",
+   "description": "chb07 (median mean validation AUC, D48), fold loso_02: 100 consecutive test windows of raw samples, 100 of them preictal",
+   "windows": 100,
+   "n_channels": 8,
+   "window_samples": 512,
+   "arch_id": 1,
+   "profile_id": 7002,
+   "input_shift": 4,
+   "shifts": [
+    6,
+    7,
+    6
+   ],
+   "default_alert_thresh": -11306,
+   "flags": {
+    "RESET_FILTER": 1,
+    "BYPASS_FILTER": 2,
+    "reset_windows": [
+     0
+    ],
+    "bypass_windows": []
+   },
+   "words_per_window": {
+    "input": 2048,
+    "expected_y16": 2048,
+    "expected_x8": 1024,
+    "expected_layers": 1032,
+    "expected_score": 1
+   },
+   "layers": {
+    "order": [
+     "conv1",
+     "conv2",
+     "conv3",
+     "g"
+    ],
+    "shapes": {
+     "conv1": [
+      16,
+      128
+     ],
+     "conv2": [
+      32,
+      32
+     ],
+     "conv3": [
+      32,
+      32
+     ],
+     "g": [
+      32
+     ]
+    },
+    "words": [
+     512,
+     256,
+     256,
+     8
+    ],
+    "element_order": "channel-major [c][t] (D51)"
+   },
+   "layout": {
+    "input.bin": "H3: per window, for t, for c, int16; two per word, first in bits 15:0",
+    "flags.bin": "uint32 per window; bit0 RESET_FILTER, bit1 BYPASS_FILTER (H1)",
+    "expected_y16.bin": "FILTER_ONLY output, packed as input.bin",
+    "expected_x8.bin": "DEBUG_TAP x8 words: per window, for t, for c, int8; four per word, first in bits 7:0",
+    "expected_layers.bin": "DEBUG_LAYERS data words: conv1-pool, conv2-pool, conv3, g; uint8 channel-major, four per word, each tensor on a new word",
+    "expected_score.bin": "int32 score per window; the score word of DEBUG_TAP and DEBUG_LAYERS"
+   },
+   "source": {
+    "kind": "patient",
+    "role": "median",
+    "case": "chb07",
+    "fold": "loso_02",
+    "test_block": 2,
+    "file": "chb07_19.edf",
+    "start_sample": 3376128,
+    "end_sample": 3427328,
+    "start_s_in_file": 13188.0,
+    "stream_rows": [
+     120082,
+     120182
+    ],
+    "labels": {
+     "preictal": 100,
+     "interictal": 0,
+     "unlabelled": 0
+    }
+   },
+   "files": {
+    "profile.bin": {
+     "bytes": 9068,
+     "sha256": "c8f35e58cbbcd4c03a9c2f498e64c7779e2918bdd59772255b6697db9949cbd7"
+    },
+    "input.bin": {
+     "bytes": 819200,
+     "sha256": "d1ce748109bac9537a638c5c6c7e68addcf5960fa7377ad35482db4f2958fd62"
+    },
+    "flags.bin": {
+     "bytes": 400,
+     "sha256": "403b2b430d3572bfd207f6603496a495b437a4879be900f84793fdb48421a75d"
+    },
+    "expected_y16.bin": {
+     "bytes": 819200,
+     "sha256": "cc76374fd6b139b43e970b3035ec6acaafdc733c96648bdd04f6dbfe35ac0f00"
+    },
+    "expected_x8.bin": {
+     "bytes": 409600,
+     "sha256": "cef7ae28944180261afcda6db5c2a2bac03839ea44d054fce79f4c2bbb06cf2f"
+    },
+    "expected_layers.bin": {
+     "bytes": 412800,
+     "sha256": "52c3d71910a1d2c27a4ae5c259a2d8cfa18f323612542aac5a9971088fe0a335"
+    },
+    "expected_score.bin": {
+     "bytes": 400,
+     "sha256": "c0c7eba0e220123fcdc1a661ba30685b104d5d33240d567d4a848492804f5909"
+    }
+   }
+  },
+  {
+   "format": 1,
+   "name": "chb06",
+   "description": "chb06 (lowest mean validation AUC, D48), fold loso_04: 100 consecutive test windows of raw samples, 100 of them preictal",
+   "windows": 100,
+   "n_channels": 8,
+   "window_samples": 512,
+   "arch_id": 1,
+   "profile_id": 6004,
+   "input_shift": 3,
+   "shifts": [
+    6,
+    8,
+    8
+   ],
+   "default_alert_thresh": 32884,
+   "flags": {
+    "RESET_FILTER": 1,
+    "BYPASS_FILTER": 2,
+    "reset_windows": [
+     0
+    ],
+    "bypass_windows": []
+   },
+   "words_per_window": {
+    "input": 2048,
+    "expected_y16": 2048,
+    "expected_x8": 1024,
+    "expected_layers": 1032,
+    "expected_score": 1
+   },
+   "layers": {
+    "order": [
+     "conv1",
+     "conv2",
+     "conv3",
+     "g"
+    ],
+    "shapes": {
+     "conv1": [
+      16,
+      128
+     ],
+     "conv2": [
+      32,
+      32
+     ],
+     "conv3": [
+      32,
+      32
+     ],
+     "g": [
+      32
+     ]
+    },
+    "words": [
+     512,
+     256,
+     256,
+     8
+    ],
+    "element_order": "channel-major [c][t] (D51)"
+   },
+   "layout": {
+    "input.bin": "H3: per window, for t, for c, int16; two per word, first in bits 15:0",
+    "flags.bin": "uint32 per window; bit0 RESET_FILTER, bit1 BYPASS_FILTER (H1)",
+    "expected_y16.bin": "FILTER_ONLY output, packed as input.bin",
+    "expected_x8.bin": "DEBUG_TAP x8 words: per window, for t, for c, int8; four per word, first in bits 7:0",
+    "expected_layers.bin": "DEBUG_LAYERS data words: conv1-pool, conv2-pool, conv3, g; uint8 channel-major, four per word, each tensor on a new word",
+    "expected_score.bin": "int32 score per window; the score word of DEBUG_TAP and DEBUG_LAYERS"
+   },
+   "source": {
+    "kind": "patient",
+    "role": "lowest",
+    "case": "chb06",
+    "fold": "loso_04",
+    "test_block": 4,
+    "file": "chb06_04.edf",
+    "start_sample": 1461760,
+    "end_sample": 1512960,
+    "start_s_in_file": 5710.0,
+    "stream_rows": [
+     24468,
+     24568
+    ],
+    "labels": {
+     "preictal": 100,
+     "interictal": 0,
+     "unlabelled": 0
+    }
+   },
+   "files": {
+    "profile.bin": {
+     "bytes": 9068,
+     "sha256": "9077261b56f80111f123c98f13f271ee333834c0d0f06f3d0c35a1d7b311bd33"
+    },
+    "input.bin": {
+     "bytes": 819200,
+     "sha256": "1c3c116cacfb2a6ce2d596799a55ba22fc86cf9846dc0bb7b491ad82fe8f4e57"
+    },
+    "flags.bin": {
+     "bytes": 400,
+     "sha256": "403b2b430d3572bfd207f6603496a495b437a4879be900f84793fdb48421a75d"
+    },
+    "expected_y16.bin": {
+     "bytes": 819200,
+     "sha256": "d630e4e89715869c1d9e3b233b508e536c4ac34954da6963e0bd351aa62549fb"
+    },
+    "expected_x8.bin": {
+     "bytes": 409600,
+     "sha256": "460d699d76f60e3ea964567ef8c6d3d86cba1c91a4a9e5c50ae5a6c79a0bb43b"
+    },
+    "expected_layers.bin": {
+     "bytes": 412800,
+     "sha256": "cd0cba698443efd216ac632043b39c85652d692dbbad60e710ad399b102b9902"
+    },
+    "expected_score.bin": {
+     "bytes": 400,
+     "sha256": "c346f23e2d5d6662019288e5cd38dd05afe12e8ec6e9c038b176db8d5c22af6a"
+    }
+   }
+  },
+  {
+   "format": 1,
+   "name": "zeros",
+   "description": "all-zero input",
+   "windows": 8,
+   "n_channels": 8,
+   "window_samples": 512,
+   "arch_id": 1,
+   "profile_id": 23002,
+   "input_shift": 3,
+   "shifts": [
+    6,
+    6,
+    7
+   ],
+   "default_alert_thresh": 3291,
+   "flags": {
+    "RESET_FILTER": 1,
+    "BYPASS_FILTER": 2,
+    "reset_windows": [
+     0
+    ],
+    "bypass_windows": []
+   },
+   "words_per_window": {
+    "input": 2048,
+    "expected_y16": 2048,
+    "expected_x8": 1024,
+    "expected_layers": 1032,
+    "expected_score": 1
+   },
+   "layers": {
+    "order": [
+     "conv1",
+     "conv2",
+     "conv3",
+     "g"
+    ],
+    "shapes": {
+     "conv1": [
+      16,
+      128
+     ],
+     "conv2": [
+      32,
+      32
+     ],
+     "conv3": [
+      32,
+      32
+     ],
+     "g": [
+      32
+     ]
+    },
+    "words": [
+     512,
+     256,
+     256,
+     8
+    ],
+    "element_order": "channel-major [c][t] (D51)"
+   },
+   "layout": {
+    "input.bin": "H3: per window, for t, for c, int16; two per word, first in bits 15:0",
+    "flags.bin": "uint32 per window; bit0 RESET_FILTER, bit1 BYPASS_FILTER (H1)",
+    "expected_y16.bin": "FILTER_ONLY output, packed as input.bin",
+    "expected_x8.bin": "DEBUG_TAP x8 words: per window, for t, for c, int8; four per word, first in bits 7:0",
+    "expected_layers.bin": "DEBUG_LAYERS data words: conv1-pool, conv2-pool, conv3, g; uint8 channel-major, four per word, each tensor on a new word",
+    "expected_score.bin": "int32 score per window; the score word of DEBUG_TAP and DEBUG_LAYERS"
+   },
+   "source": {
+    "kind": "edge",
+    "profile_from": "chb23",
+    "profile_fold": "loso_02"
+   },
+   "files": {
+    "profile.bin": {
+     "bytes": 9068,
+     "sha256": "30048339bc4e671dd4141cb036653dadd609a01db07c5f9959742a5acbeda014"
+    },
+    "input.bin": {
+     "bytes": 65536,
+     "sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31"
+    },
+    "flags.bin": {
+     "bytes": 32,
+     "sha256": "01d0fabd251fcbbe2b93b4b927b26ad2a1a99077152e45ded1e678afa45dbec5"
+    },
+    "expected_y16.bin": {
+     "bytes": 65536,
+     "sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31"
+    },
+    "expected_x8.bin": {
+     "bytes": 32768,
+     "sha256": "c35020473aed1b4642cd726cad727b63fff2824ad68cedd7ffb73c7cbd890479"
+    },
+    "expected_layers.bin": {
+     "bytes": 33024,
+     "sha256": "59c819eaaeb4581c517edf599c4b2c210f5f1e7a97bf9d01bf545cc25ba9ad2e"
+    },
+    "expected_score.bin": {
+     "bytes": 32,
+     "sha256": "17e8c29e9c83deb36a50bb326b4585b68236265909d6979fc6aa167848328ede"
+    }
+   }
+  },
+  {
+   "format": 1,
+   "name": "square",
+   "description": "full-scale square waves, half-periods of 8 to 64 samples by channel",
+   "windows": 8,
+   "n_channels": 8,
+   "window_samples": 512,
+   "arch_id": 1,
+   "profile_id": 23002,
+   "input_shift": 3,
+   "shifts": [
+    6,
+    6,
+    7
+   ],
+   "default_alert_thresh": 3291,
+   "flags": {
+    "RESET_FILTER": 1,
+    "BYPASS_FILTER": 2,
+    "reset_windows": [
+     0
+    ],
+    "bypass_windows": []
+   },
+   "words_per_window": {
+    "input": 2048,
+    "expected_y16": 2048,
+    "expected_x8": 1024,
+    "expected_layers": 1032,
+    "expected_score": 1
+   },
+   "layers": {
+    "order": [
+     "conv1",
+     "conv2",
+     "conv3",
+     "g"
+    ],
+    "shapes": {
+     "conv1": [
+      16,
+      128
+     ],
+     "conv2": [
+      32,
+      32
+     ],
+     "conv3": [
+      32,
+      32
+     ],
+     "g": [
+      32
+     ]
+    },
+    "words": [
+     512,
+     256,
+     256,
+     8
+    ],
+    "element_order": "channel-major [c][t] (D51)"
+   },
+   "layout": {
+    "input.bin": "H3: per window, for t, for c, int16; two per word, first in bits 15:0",
+    "flags.bin": "uint32 per window; bit0 RESET_FILTER, bit1 BYPASS_FILTER (H1)",
+    "expected_y16.bin": "FILTER_ONLY output, packed as input.bin",
+    "expected_x8.bin": "DEBUG_TAP x8 words: per window, for t, for c, int8; four per word, first in bits 7:0",
+    "expected_layers.bin": "DEBUG_LAYERS data words: conv1-pool, conv2-pool, conv3, g; uint8 channel-major, four per word, each tensor on a new word",
+    "expected_score.bin": "int32 score per window; the score word of DEBUG_TAP and DEBUG_LAYERS"
+   },
+   "source": {
+    "kind": "edge",
+    "profile_from": "chb23",
+    "profile_fold": "loso_02"
+   },
+   "files": {
+    "profile.bin": {
+     "bytes": 9068,
+     "sha256": "30048339bc4e671dd4141cb036653dadd609a01db07c5f9959742a5acbeda014"
+    },
+    "input.bin": {
+     "bytes": 65536,
+     "sha256": "f31ef719e56d3b04bec35b8991ff9ce43bf6ab628df016f15e6588705962a394"
+    },
+    "flags.bin": {
+     "bytes": 32,
+     "sha256": "01d0fabd251fcbbe2b93b4b927b26ad2a1a99077152e45ded1e678afa45dbec5"
+    },
+    "expected_y16.bin": {
+     "bytes": 65536,
+     "sha256": "624750b47b1330067a6b2d2331d3f6de2e44967fe0d48a5bc0c327d57952e697"
+    },
+    "expected_x8.bin": {
+     "bytes": 32768,
+     "sha256": "e8516c6d97580cd00e14113806c3dafb39e3737d83ad60f7e23388cf7dd8f3b8"
+    },
+    "expected_layers.bin": {
+     "bytes": 33024,
+     "sha256": "eadb97981dce206487667d5c21fc63bdd6ad3f01bcfcd4db5fcdf95141bdf01c"
+    },
+    "expected_score.bin": {
+     "bytes": 32,
+     "sha256": "71f35373c4bf134487148e483a5d3235ab13b35f29ff371f64db406313242195"
+    }
+   }
+  },
+  {
+   "format": 1,
+   "name": "noise",
+   "description": "uniform random int16 noise over the full range",
+   "windows": 8,
+   "n_channels": 8,
+   "window_samples": 512,
+   "arch_id": 1,
+   "profile_id": 23002,
+   "input_shift": 3,
+   "shifts": [
+    6,
+    6,
+    7
+   ],
+   "default_alert_thresh": 3291,
+   "flags": {
+    "RESET_FILTER": 1,
+    "BYPASS_FILTER": 2,
+    "reset_windows": [
+     0
+    ],
+    "bypass_windows": []
+   },
+   "words_per_window": {
+    "input": 2048,
+    "expected_y16": 2048,
+    "expected_x8": 1024,
+    "expected_layers": 1032,
+    "expected_score": 1
+   },
+   "layers": {
+    "order": [
+     "conv1",
+     "conv2",
+     "conv3",
+     "g"
+    ],
+    "shapes": {
+     "conv1": [
+      16,
+      128
+     ],
+     "conv2": [
+      32,
+      32
+     ],
+     "conv3": [
+      32,
+      32
+     ],
+     "g": [
+      32
+     ]
+    },
+    "words": [
+     512,
+     256,
+     256,
+     8
+    ],
+    "element_order": "channel-major [c][t] (D51)"
+   },
+   "layout": {
+    "input.bin": "H3: per window, for t, for c, int16; two per word, first in bits 15:0",
+    "flags.bin": "uint32 per window; bit0 RESET_FILTER, bit1 BYPASS_FILTER (H1)",
+    "expected_y16.bin": "FILTER_ONLY output, packed as input.bin",
+    "expected_x8.bin": "DEBUG_TAP x8 words: per window, for t, for c, int8; four per word, first in bits 7:0",
+    "expected_layers.bin": "DEBUG_LAYERS data words: conv1-pool, conv2-pool, conv3, g; uint8 channel-major, four per word, each tensor on a new word",
+    "expected_score.bin": "int32 score per window; the score word of DEBUG_TAP and DEBUG_LAYERS"
+   },
+   "source": {
+    "kind": "edge",
+    "profile_from": "chb23",
+    "profile_fold": "loso_02"
+   },
+   "files": {
+    "profile.bin": {
+     "bytes": 9068,
+     "sha256": "30048339bc4e671dd4141cb036653dadd609a01db07c5f9959742a5acbeda014"
+    },
+    "input.bin": {
+     "bytes": 65536,
+     "sha256": "ab2801fe0363b54c6a21a55e2d49b746ededf3ed915323482a71c0171455a3e3"
+    },
+    "flags.bin": {
+     "bytes": 32,
+     "sha256": "01d0fabd251fcbbe2b93b4b927b26ad2a1a99077152e45ded1e678afa45dbec5"
+    },
+    "expected_y16.bin": {
+     "bytes": 65536,
+     "sha256": "18bb670043abe68827e1867ce002e00ddd8fd3577a129d8de6cd9a038780f399"
+    },
+    "expected_x8.bin": {
+     "bytes": 32768,
+     "sha256": "55e6d02650ee495c8d770aff0f4af61ba0ff966176a59c4b43fc54613dbfe6c3"
+    },
+    "expected_layers.bin": {
+     "bytes": 33024,
+     "sha256": "f27ac9c0dc8538c1dabbc898239c48dea89c76a6d03cfc7928ad92fe65f30d3b"
+    },
+    "expected_score.bin": {
+     "bytes": 32,
+     "sha256": "710547eb6badab574e1bb8c9a000296915beafe9eb9efa8db66224d1930e40ff"
+    }
+   }
+  },
+  {
+   "format": 1,
+   "name": "impulse",
+   "description": "one full-scale impulse per window, alternating sign; the filter rings across windows",
+   "windows": 8,
+   "n_channels": 8,
+   "window_samples": 512,
+   "arch_id": 1,
+   "profile_id": 23002,
+   "input_shift": 3,
+   "shifts": [
+    6,
+    6,
+    7
+   ],
+   "default_alert_thresh": 3291,
+   "flags": {
+    "RESET_FILTER": 1,
+    "BYPASS_FILTER": 2,
+    "reset_windows": [
+     0
+    ],
+    "bypass_windows": []
+   },
+   "words_per_window": {
+    "input": 2048,
+    "expected_y16": 2048,
+    "expected_x8": 1024,
+    "expected_layers": 1032,
+    "expected_score": 1
+   },
+   "layers": {
+    "order": [
+     "conv1",
+     "conv2",
+     "conv3",
+     "g"
+    ],
+    "shapes": {
+     "conv1": [
+      16,
+      128
+     ],
+     "conv2": [
+      32,
+      32
+     ],
+     "conv3": [
+      32,
+      32
+     ],
+     "g": [
+      32
+     ]
+    },
+    "words": [
+     512,
+     256,
+     256,
+     8
+    ],
+    "element_order": "channel-major [c][t] (D51)"
+   },
+   "layout": {
+    "input.bin": "H3: per window, for t, for c, int16; two per word, first in bits 15:0",
+    "flags.bin": "uint32 per window; bit0 RESET_FILTER, bit1 BYPASS_FILTER (H1)",
+    "expected_y16.bin": "FILTER_ONLY output, packed as input.bin",
+    "expected_x8.bin": "DEBUG_TAP x8 words: per window, for t, for c, int8; four per word, first in bits 7:0",
+    "expected_layers.bin": "DEBUG_LAYERS data words: conv1-pool, conv2-pool, conv3, g; uint8 channel-major, four per word, each tensor on a new word",
+    "expected_score.bin": "int32 score per window; the score word of DEBUG_TAP and DEBUG_LAYERS"
+   },
+   "source": {
+    "kind": "edge",
+    "profile_from": "chb23",
+    "profile_fold": "loso_02"
+   },
+   "files": {
+    "profile.bin": {
+     "bytes": 9068,
+     "sha256": "30048339bc4e671dd4141cb036653dadd609a01db07c5f9959742a5acbeda014"
+    },
+    "input.bin": {
+     "bytes": 65536,
+     "sha256": "9365ee44c522c10050634fba38e9d6818bf5bcb0172d6a12acb665c2903930df"
+    },
+    "flags.bin": {
+     "bytes": 32,
+     "sha256": "01d0fabd251fcbbe2b93b4b927b26ad2a1a99077152e45ded1e678afa45dbec5"
+    },
+    "expected_y16.bin": {
+     "bytes": 65536,
+     "sha256": "0ffc6406efc7759ddf150bf85d7dd6f2a65310a35650b94d271586d898bc556b"
+    },
+    "expected_x8.bin": {
+     "bytes": 32768,
+     "sha256": "ff86b3eb2dd26fd246f81831938b10fd977cc4531d330364872862a0a8e7e360"
+    },
+    "expected_layers.bin": {
+     "bytes": 33024,
+     "sha256": "aae4670114e7d861529ac2c1a00a986fca09f746d8a8e0c46735e0e1f7c236fd"
+    },
+    "expected_score.bin": {
+     "bytes": 32,
+     "sha256": "5993776dbebf61e9ea2ab086208bcad6c7010b0629d9200d5c53cb0f515bd3b3"
+    }
+   }
+  },
+  {
+   "format": 1,
+   "name": "reset",
+   "description": "synthetic EEG-like signal, filter reset on windows 0 and 4",
+   "windows": 8,
+   "n_channels": 8,
+   "window_samples": 512,
+   "arch_id": 1,
+   "profile_id": 23002,
+   "input_shift": 3,
+   "shifts": [
+    6,
+    6,
+    7
+   ],
+   "default_alert_thresh": 3291,
+   "flags": {
+    "RESET_FILTER": 1,
+    "BYPASS_FILTER": 2,
+    "reset_windows": [
+     0,
+     4
+    ],
+    "bypass_windows": []
+   },
+   "words_per_window": {
+    "input": 2048,
+    "expected_y16": 2048,
+    "expected_x8": 1024,
+    "expected_layers": 1032,
+    "expected_score": 1
+   },
+   "layers": {
+    "order": [
+     "conv1",
+     "conv2",
+     "conv3",
+     "g"
+    ],
+    "shapes": {
+     "conv1": [
+      16,
+      128
+     ],
+     "conv2": [
+      32,
+      32
+     ],
+     "conv3": [
+      32,
+      32
+     ],
+     "g": [
+      32
+     ]
+    },
+    "words": [
+     512,
+     256,
+     256,
+     8
+    ],
+    "element_order": "channel-major [c][t] (D51)"
+   },
+   "layout": {
+    "input.bin": "H3: per window, for t, for c, int16; two per word, first in bits 15:0",
+    "flags.bin": "uint32 per window; bit0 RESET_FILTER, bit1 BYPASS_FILTER (H1)",
+    "expected_y16.bin": "FILTER_ONLY output, packed as input.bin",
+    "expected_x8.bin": "DEBUG_TAP x8 words: per window, for t, for c, int8; four per word, first in bits 7:0",
+    "expected_layers.bin": "DEBUG_LAYERS data words: conv1-pool, conv2-pool, conv3, g; uint8 channel-major, four per word, each tensor on a new word",
+    "expected_score.bin": "int32 score per window; the score word of DEBUG_TAP and DEBUG_LAYERS"
+   },
+   "source": {
+    "kind": "edge",
+    "profile_from": "chb23",
+    "profile_fold": "loso_02"
+   },
+   "files": {
+    "profile.bin": {
+     "bytes": 9068,
+     "sha256": "30048339bc4e671dd4141cb036653dadd609a01db07c5f9959742a5acbeda014"
+    },
+    "input.bin": {
+     "bytes": 65536,
+     "sha256": "2f4f5b0f9eac677728cd6d8d13d3fc7c78a8545fd2785d945e024d5b06c99137"
+    },
+    "flags.bin": {
+     "bytes": 32,
+     "sha256": "af8a44699e0fe2cbe8fcb03e513ef95500dcd533abce01646342d7d2d5dbc5d4"
+    },
+    "expected_y16.bin": {
+     "bytes": 65536,
+     "sha256": "81fdb67efeba96112d133bebaf08828320dd5b69dbb1af688aea12501445e25f"
+    },
+    "expected_x8.bin": {
+     "bytes": 32768,
+     "sha256": "462f9ccb07868e91ec247b7892335bec2b938acd9f79636acfca68f8dcb75a88"
+    },
+    "expected_layers.bin": {
+     "bytes": 33024,
+     "sha256": "21eadf3a7eb0b5939a651fbad1948f9c6aaeec6beef881d3014f402afa6a2a70"
+    },
+    "expected_score.bin": {
+     "bytes": 32,
+     "sha256": "4a8a20cbb7ec0d4df56ccd0bfbd446e9121b860f0536176eaba52da0c480aefc"
+    }
+   }
+  },
+  {
+   "format": 1,
+   "name": "bypass",
+   "description": "synthetic EEG-like signal; windows 4 and 5 bypass the filter with int16 noise as y16, and the filter resumes afterwards from the state it had before",
+   "windows": 8,
+   "n_channels": 8,
+   "window_samples": 512,
+   "arch_id": 1,
+   "profile_id": 23002,
+   "input_shift": 3,
+   "shifts": [
+    6,
+    6,
+    7
+   ],
+   "default_alert_thresh": 3291,
+   "flags": {
+    "RESET_FILTER": 1,
+    "BYPASS_FILTER": 2,
+    "reset_windows": [
+     0
+    ],
+    "bypass_windows": [
+     4,
+     5
+    ]
+   },
+   "words_per_window": {
+    "input": 2048,
+    "expected_y16": 2048,
+    "expected_x8": 1024,
+    "expected_layers": 1032,
+    "expected_score": 1
+   },
+   "layers": {
+    "order": [
+     "conv1",
+     "conv2",
+     "conv3",
+     "g"
+    ],
+    "shapes": {
+     "conv1": [
+      16,
+      128
+     ],
+     "conv2": [
+      32,
+      32
+     ],
+     "conv3": [
+      32,
+      32
+     ],
+     "g": [
+      32
+     ]
+    },
+    "words": [
+     512,
+     256,
+     256,
+     8
+    ],
+    "element_order": "channel-major [c][t] (D51)"
+   },
+   "layout": {
+    "input.bin": "H3: per window, for t, for c, int16; two per word, first in bits 15:0",
+    "flags.bin": "uint32 per window; bit0 RESET_FILTER, bit1 BYPASS_FILTER (H1)",
+    "expected_y16.bin": "FILTER_ONLY output, packed as input.bin",
+    "expected_x8.bin": "DEBUG_TAP x8 words: per window, for t, for c, int8; four per word, first in bits 7:0",
+    "expected_layers.bin": "DEBUG_LAYERS data words: conv1-pool, conv2-pool, conv3, g; uint8 channel-major, four per word, each tensor on a new word",
+    "expected_score.bin": "int32 score per window; the score word of DEBUG_TAP and DEBUG_LAYERS"
+   },
+   "source": {
+    "kind": "edge",
+    "profile_from": "chb23",
+    "profile_fold": "loso_02"
+   },
+   "files": {
+    "profile.bin": {
+     "bytes": 9068,
+     "sha256": "30048339bc4e671dd4141cb036653dadd609a01db07c5f9959742a5acbeda014"
+    },
+    "input.bin": {
+     "bytes": 65536,
+     "sha256": "5cbc6c2b801d7986a34f436268b08e16897e1f48a2b0e6555140b7c7812b8936"
+    },
+    "flags.bin": {
+     "bytes": 32,
+     "sha256": "5868c5735e4055cdfe9fce3510558153bed334662b0acd5bfe6e617301f2a866"
+    },
+    "expected_y16.bin": {
+     "bytes": 65536,
+     "sha256": "e37adade67fb42f1f08cfb93aa3f6106457b443a5c39340877c5ab6d2531dfca"
+    },
+    "expected_x8.bin": {
+     "bytes": 32768,
+     "sha256": "e8860c1f04e3ab58070bc8fe59012f7b571b210182f2b3cf4166067d696bd5ba"
+    },
+    "expected_layers.bin": {
+     "bytes": 33024,
+     "sha256": "84a319e02840e78a21ada5e657f675228fadf5f5dc63ae7b18525c6a0433a750"
+    },
+    "expected_score.bin": {
+     "bytes": 32,
+     "sha256": "d86814026b99865ca6a808b0d3641a49b7f2bc25943b51da90be138f69183f8e"
+    }
+   }
+  },
+  {
+   "format": 1,
+   "name": "sample",
+   "description": "4 windows of the synthetic EEG-like signal (Task 3.3), filter reset on the first; committed for CI and the HLS testbench",
+   "windows": 4,
+   "n_channels": 8,
+   "window_samples": 512,
+   "arch_id": 1,
+   "profile_id": 23002,
+   "input_shift": 3,
+   "shifts": [
+    6,
+    6,
+    7
+   ],
+   "default_alert_thresh": 3291,
+   "flags": {
+    "RESET_FILTER": 1,
+    "BYPASS_FILTER": 2,
+    "reset_windows": [
+     0
+    ],
+    "bypass_windows": []
+   },
+   "words_per_window": {
+    "input": 2048,
+    "expected_y16": 2048,
+    "expected_x8": 1024,
+    "expected_layers": 1032,
+    "expected_score": 1
+   },
+   "layers": {
+    "order": [
+     "conv1",
+     "conv2",
+     "conv3",
+     "g"
+    ],
+    "shapes": {
+     "conv1": [
+      16,
+      128
+     ],
+     "conv2": [
+      32,
+      32
+     ],
+     "conv3": [
+      32,
+      32
+     ],
+     "g": [
+      32
+     ]
+    },
+    "words": [
+     512,
+     256,
+     256,
+     8
+    ],
+    "element_order": "channel-major [c][t] (D51)"
+   },
+   "layout": {
+    "input.bin": "H3: per window, for t, for c, int16; two per word, first in bits 15:0",
+    "flags.bin": "uint32 per window; bit0 RESET_FILTER, bit1 BYPASS_FILTER (H1)",
+    "expected_y16.bin": "FILTER_ONLY output, packed as input.bin",
+    "expected_x8.bin": "DEBUG_TAP x8 words: per window, for t, for c, int8; four per word, first in bits 7:0",
+    "expected_layers.bin": "DEBUG_LAYERS data words: conv1-pool, conv2-pool, conv3, g; uint8 channel-major, four per word, each tensor on a new word",
+    "expected_score.bin": "int32 score per window; the score word of DEBUG_TAP and DEBUG_LAYERS"
+   },
+   "source": {
+    "kind": "sample",
+    "profile_from": "chb23",
+    "profile_fold": "loso_02"
+   },
+   "files": {
+    "profile.bin": {
+     "bytes": 9068,
+     "sha256": "30048339bc4e671dd4141cb036653dadd609a01db07c5f9959742a5acbeda014"
+    },
+    "input.bin": {
+     "bytes": 32768,
+     "sha256": "e12997b79c23e54905ee897f92384f26937c928724eb01b63b4eee3edc9d83f3"
+    },
+    "flags.bin": {
+     "bytes": 16,
+     "sha256": "4cbbd8ca5215b8d161aec181a74b694f4e24b001d5b081dc0030ed797a8973e0"
+    },
+    "expected_y16.bin": {
+     "bytes": 32768,
+     "sha256": "4b30bdc1f3f70f7b45cf6140d6d47221ac29f40190855a0afd6017ac6835ac92"
+    },
+    "expected_x8.bin": {
+     "bytes": 16384,
+     "sha256": "555e0258b27e8ef29ef5c6e35587f65988ec24251fad659b89cc53efcba651d5"
+    },
+    "expected_layers.bin": {
+     "bytes": 16512,
+     "sha256": "6a4166b24c74051c69ba4dec2300d042359f2891897bc8132005699a683e884f"
+    },
+    "expected_score.bin": {
+     "bytes": 16,
+     "sha256": "e6fd49b601baa9ff5d4ad78f4405f11aad63d75b35b0199ca6c32acefcc7b748"
+    }
+   }
+  }
+ ]
+}

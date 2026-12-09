@@ -1,0 +1,189 @@
+{
+ "config_sha256": "b0d056bd79cf1e37c907283e086d2073bff9a873456f39b21169daae15bd237f",
+ "git_commit": "ee7cf11e73f0",
+ "seed": 1234,
+ "generated_utc": "2026-12-09T10:04:46+00:00",
+ "note": "Research demonstrator, not a medical device.",
+ "case": "chb05",
+ "fold": "loso_00",
+ "folds": [
+  "loso_00"
+ ],
+ "test_block": 0,
+ "variant": "v1",
+ "n_channels": 8,
+ "input_shift": 4,
+ "weight_bits": 4,
+ "act_bits": 4,
+ "seeds": {
+  "python": 4602403642284149714,
+  "torch": 5705368739007677747,
+  "augment": 7184147025351684068,
+  "sampler": 2113712161536984489
+ },
+ "fp32_model_sha256": "440976a3caf7d76d3784956f550ff5b7666943c33aa20787d598b97d604eae24",
+ "train_windows": {
+  "preictal": 4459,
+  "interictal": 35670
+ },
+ "val_windows": {
+  "preictal": 1499,
+  "interictal": 11889
+ },
+ "calibration_batches": 157,
+ "calibrated_val_auc": 0.7570164391984541,
+ "epochs_run": 13,
+ "best_epoch": 3,
+ "best_val_auc": 0.8316257997102506,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 0.3411107331275964,
+   "val_loss": 0.48797566676303666,
+   "val_auc": 0.8056639772913908,
+   "seconds": 36.92292341700522
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.2864387855759951,
+   "val_loss": 0.4474902402332444,
+   "val_auc": 0.7966770793055689,
+   "seconds": 37.23463708300551
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.2667216752386844,
+   "val_loss": 0.38916287694292206,
+   "val_auc": 0.8316257997102506,
+   "seconds": 37.63605583299068
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.2638260320676737,
+   "val_loss": 0.47537755809472787,
+   "val_auc": 0.8031855818197357,
+   "seconds": 39.398185082987766
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.2520425330061486,
+   "val_loss": 0.4645939465953871,
+   "val_auc": 0.8033802050779809,
+   "seconds": 39.40106395899784
+  },
+  {
+   "epoch": 6,
+   "train_loss": 0.2499601607620768,
+   "val_loss": 0.44651843271292535,
+   "val_auc": 0.8046448213912872,
+   "seconds": 40.11785475000215
+  },
+  {
+   "epoch": 7,
+   "train_loss": 0.2440060492408258,
+   "val_loss": 0.42767556489386555,
+   "val_auc": 0.8030702723788551,
+   "seconds": 35.8479660830053
+  },
+  {
+   "epoch": 8,
+   "train_loss": 0.24153317539599953,
+   "val_loss": 0.4717451311561076,
+   "val_auc": 0.7779689221137192,
+   "seconds": 39.90579337500094
+  },
+  {
+   "epoch": 9,
+   "train_loss": 0.23231814532032039,
+   "val_loss": 0.45237343767916655,
+   "val_auc": 0.7909516148680387,
+   "seconds": 40.14548312500119
+  },
+  {
+   "epoch": 10,
+   "train_loss": 0.2255492698945306,
+   "val_loss": 0.4756944523592796,
+   "val_auc": 0.7811631339052345,
+   "seconds": 40.35694658299326
+  },
+  {
+   "epoch": 11,
+   "train_loss": 0.22400151862912537,
+   "val_loss": 0.4715173570013488,
+   "val_auc": 0.7824297982937681,
+   "seconds": 38.69948404200841
+  },
+  {
+   "epoch": 12,
+   "train_loss": 0.21910888083206168,
+   "val_loss": 0.43493634905785206,
+   "val_auc": 0.7949107126173947,
+   "seconds": 39.25294520800526
+  },
+  {
+   "epoch": 13,
+   "train_loss": 0.22315277805442205,
+   "val_loss": 0.421531346437644,
+   "val_auc": 0.8044500017422668,
+   "seconds": 38.31211966599221
+  }
+ ],
+ "scales_log2": {
+  "in1": 0,
+  "w1": -7,
+  "out1": 0,
+  "in2": 0,
+  "w2": -3,
+  "out2": 0,
+  "in3": 0,
+  "w3": -3,
+  "out3": 0,
+  "g": 0,
+  "w_fc": -4
+ },
+ "score_scale_log2": -4,
+ "torch": "2.15.0",
+ "brevitas": "0.13.4",
+ "device": "cpu",
+ "threads": 1,
+ "seconds": 543.4804171249998,
+ "evaluations": [
+  {
+   "case": "chb05",
+   "fold": "loso_00",
+   "scheme": "loso",
+   "test_block": 0,
+   "threshold": 12.0,
+   "threshold_source": "validation",
+   "threshold_interictal_h": 3.3033333333333332,
+   "threshold_false_alarms": 0,
+   "val_interictal_h": 3.3033333333333332,
+   "n_seizures": 1,
+   "n_predicted": 1,
+   "false_alarms": 3,
+   "interictal_h": 1.1094444444444445,
+   "fpr_per_h": 2.704056084126189,
+   "test_h": 8.653333333333334,
+   "tiw": 0.9222842835130971,
+   "alarm_times": [
+    58.0,
+    1906.0,
+    3792.0,
+    5682.0,
+    7761.0,
+    9653.0,
+    11586.0,
+    13386.0,
+    15296.0,
+    17146.0,
+    19336.0,
+    21204.0,
+    23739.0,
+    25540.0,
+    27340.0,
+    29381.0,
+    31251.0
+   ]
+  }
+ ]
+}
