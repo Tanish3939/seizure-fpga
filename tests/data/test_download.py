@@ -208,7 +208,11 @@ def test_changed_file_is_hashed_again_and_replaced(release, tmp_path: Path) -> N
     _mirror(server.url, dest)
     rel = "chb02/chb02_01.edf"
     target = dest / rel
-    target.write_bytes(b"X" + files[rel][1:])  # same size, new content and mtime
+    target.write_bytes(b"X" + files[rel][1:])  # same size, new content
+    # Linux takes mtime from a coarse clock, so a write this soon after the download can keep
+    # the old mtime (CI failed this way once). Move it on, as any later edit would.
+    stat = target.stat()
+    os.utime(target, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10_000_000_000))
     assert unverified_files(dest) == [rel]
     result = _mirror(server.url, dest)
     assert result.downloaded == 1
