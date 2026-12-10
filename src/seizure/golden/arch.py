@@ -19,6 +19,7 @@ __all__ = [
     "HEAD_CHANNELS",
     "HEAD_LENGTH",
     "HEAD_SHIFT",
+    "HW_VERSION",
     "N_CLASSES",
     "VARIANT_LAYERS",
     "Layer",
@@ -30,6 +31,10 @@ __all__ = [
 
 #: Channel counts the accelerator accepts (H1 ``n_channels``, H4 word 4).
 ALLOWED_N_CHANNELS = (2, 4, 6, 8)
+
+#: The accelerator's ``hw_version`` register (H1): 0x0001_0000 for this contract, bumped
+#: with any change to it (R10). Phase 7 compiles it into the IP; the driver checks it.
+HW_VERSION = 0x0001_0000
 
 #: Width and time length that conv3 must produce: the head averages 32 samples with a
 #: 5-bit shift (N6), FEATURES returns g[0..31] (H2) and the FC weights are [2][32] (H4).

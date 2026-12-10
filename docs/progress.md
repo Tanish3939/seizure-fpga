@@ -170,3 +170,30 @@ Gate checks:
 - [x] `reports/phase6_personalization.md` exists
 - [x] `make test` passes
 - [x] HUMAN: the user reads the personalisation curve, the main result, and decides whether anything needs re-running before the hardware phases. The user accepted the flat curve on 2026-12-10, with no re-run (decisions D70).
+
+## Phase 7: HLS accelerator
+
+Gate: `make hls-csim hls-cosim hls-ip`. C simulation is exact on `vectors/sample` and three full sets; co-simulation is exact on `vectors/sample` and one full set; `check_hls_report.py` passes; the IP exports to `hw/build/ip/`. Budget for the synthesis estimates: DSP ≤ 40, BRAM36 ≤ 40, LUT ≤ 25,000, FF ≤ 30,000, estimated clock ≤ 8.75 ns, `INFER` latency ≤ 100,000 cycles, and II = 1 in every CNN inner loop.
+
+Vivado and Vitis HLS do not run on this Mac (D1), so the gate needs a Linux x86-64 machine (open question O1, HUMAN).
+
+- [x] 7.1 `hw/scripts/gen_params.py` reads the config and writes `hw/hls/include/accel_params.h`: `ARCH_ID`, `MAX_CH = 8`, `WIN = 512`, `PAR = 16`, `HW_VERSION`, `SETTLE_SAMPLES`, `BLOB_MAX_WORDS`, and for each layer `Lx_CIN, Lx_COUT, Lx_K, Lx_S, Lx_D, Lx_PAD, Lx_POOL, Lx_LIN, Lx_LOUT`; a test checks them against N9. Done: also the head, the filter's widths and the buffer sizes; the header is committed with a freshness test (D74).
+- [x] 7.2 `accel_types.h`: `ap_int<16>` samples, `ap_int<8>` / `ap_uint<8>` activations, `ap_int<32>` accumulators, `ap_int<26>` filter coefficients, `ap_int<40>` filter state, `ap_int<72>` filter products, `ap_axiu<32,0,0,0>` stream words. Done.
+- [x] 7.3 Top function `src/seizure_accel.cpp` with the spec's signature: `axis` on both streams, `s_axilite` (bundle `control`) on every scalar and on `return`, `ap_none` on `timestamp`; `static` state (two weight banks, the active-bank index, a profile-loaded flag, filter state `[MAX_CH][3][2]`, the samples-since-reset counter); dispatch on `mode` per H2, error 8 for an invalid mode. Done: `timestamp` is a volatile reference so that each read samples the counter (D75); transaction and error rules in D77.
+- [x] 7.4 Profile loader `src/loader.cpp`: reads words up to `TLAST` into the inactive bank, updating a table-driven CRC-32 on the fly; checks magic, version, `total_words`, `arch_id` and CRC, and flips the active bank only if everything passes; header fields stored inside the bank. Done: every H6 load error checked in C (D79).
+- [x] 7.5 Filter `src/filter.cpp`: loop over t, then c, applying the three sections exactly as N3 with saturation, then N4; II ≤ 8 per channel-sample; `x8` written to the activation buffer as `[c][t]`; `BYPASS_FILTER` treats input samples as `y16`. Done: exact in C; II = 8 is set by pragma, and synthesis confirms it at the gate (D76).
+- [x] 7.6 CNN engine `src/cnn.cpp`: `conv_layer<CIN, COUT, K, S, D, PAD, LIN, LOUT>(in, out, W, B, shift)` looping over output position, output-channel group of `PAR`, input channel, then kernel tap, with II = 1 on the innermost loop, `PAR` accumulators fully partitioned and weights partitioned cyclically by `PAR`; requantise and ReLU per N5, then max-pool in a second pass; GAP and FC per N6; cycles within 10% of N9 (about 27,700 for v1); ping-pong buffers input → A, conv1 → B, conv2 → A, conv3 → B, 4,096 bytes each. Done: exact in C; II = 1 and the cycle count come from synthesis at the gate (D76, D78).
+- [x] 7.7 Cycle counters: `hw/rtl/cycle_counter.v`, a free-running 64-bit counter wired to `timestamp`, read at the start and end of compute and stream I/O inside `#pragma HLS PROTOCOL fixed` regions; if that proves unreliable, cycles from co-simulation and `perf_counter_ns` on the board, logged. Done: whether the reads are reliable shows only in co-simulation and on the board (D75).
+- [x] 7.8 Testbench `tb/tb_seizure_accel.cpp`: a vector-set directory as `argv[1]`; four passes, each after a filter reset: `INFER` (scores), `DEBUG_TAP` (`x8`), `DEBUG_LAYERS` (every layer) and `FILTER_ONLY` (`y16`); negative tests (one flipped byte gives error 6 and leaves the previous profile active; `INFER` before any load gives error 7); a swap test (profile A, 10 windows, profile B, 10 windows); returns 0 only if every comparison is exact, and prints the first mismatch with window, layer, index, expected and actual. Done: exact on all ten local sets with `make hls-host` (D72, D79).
+- [x] 7.9 `run_hls.tcl`: project `hw/build/hls`, part `xc7z020clg400-1`, 10 ns clock with 12.5% uncertainty; `csim_design -argv`, `csynth_design`, `cosim_design -rtl verilog -argv` and `export_design -format ip_catalog`, with an environment variable selecting the steps; `hw/scripts/check_hls_report.py` parses `csynth.xml` and fails on budget violations. Done: dry-run with stand-in Vitis commands; the first real run is the gate (D78).
+
+Status on 2026-12-10: every Phase 7 file is written, and everything this Mac can run passes: `make hls-host` (all ten local vector sets exact, 1,744,032 checks), the parameter and report-check tests, and `make test` (994 passed). The gate waits for a Linux machine with Vitis HLS (O1, D71), so the checks below stay open.
+
+Gate checks:
+
+- [ ] HUMAN: a Linux x86-64 machine with Vivado and Vitis HLS 2022.2 or 2023.1 (O1; versions in D0)
+- [ ] `make hls-csim`: exact on `vectors/sample` and three full sets
+- [ ] `make hls-cosim`: exact on `vectors/sample` and one full set
+- [ ] `check_hls_report.py` passes the budget
+- [ ] `make hls-ip`: the IP exports to `hw/build/ip/`
+- [ ] `make test` passes

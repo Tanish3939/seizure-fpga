@@ -23,9 +23,43 @@ CFG_ARGS  = --config $(CONFIG) $(foreach s,$(SET),--set $(s))
 JOBS_ARGS = $(if $(JOBS),--jobs $(JOBS))
 NOT_YET   = @echo "make $@: not implemented yet; Phase $(1) builds it (see SPEC.md)." >&2; exit 3
 
+# Phase 7: the seizure_accel IP. Vitis HLS runs only on Linux x86-64 (decisions D1, O1);
+# `make hls-host` checks the same C code on any machine with a C++ compiler, against AMD's
+# open-source ap_int headers pinned below and two stand-in headers (decisions D72).
+HLS_PARAMS      := hw/hls/include/accel_params.h
+HLS_TCL_PARAMS  := hw/build/hls_params.tcl
+HLS_SOURCES     := $(wildcard hw/hls/src/*.cpp) hw/hls/include/accel_types.h $(HLS_PARAMS)
+HLS_TB          := hw/hls/tb/tb_seizure_accel.cpp
+HLS_HOST_SHIMS  := hw/hls/tb/host/hls_stream.h hw/hls/tb/host/ap_axi_sdata.h
+HLS_SYNTH_STAMP := hw/build/hls_synth.stamp
+HOST_TB         := hw/build/host/tb_seizure_accel
+AP_TYPES_DIR    := hw/build/ext/HLS_arbitrary_Precision_Types
+AP_TYPES_URL    := https://github.com/Xilinx/HLS_arbitrary_Precision_Types.git
+AP_TYPES_REV    := 200a9aecaadf471592558540dc5a88256cbf880f
+VITIS_HLS       ?= vitis_hls
+CXX             ?= c++
+# Task 7.9 acceptance: C simulation on the sample and three full sets, co-simulation on the
+# sample and one. The full sets are not in git: copy vectors/ from the machine that made them.
+CSIM_SETS       ?= vectors/sample vectors/chb06 vectors/chb07 vectors/chb23
+COSIM_SETS      ?= vectors/sample vectors/chb07
+HOST_SETS       ?= vectors/sample $(filter-out vectors/sample,$(patsubst %/meta.json,%,$(wildcard vectors/*/meta.json)))
+HOST_CXXFLAGS   := -std=c++14 -O2 -Wall -Wextra -Wno-unknown-pragmas -Wno-unused-label \
+                   -D__AP_INT_SPECIAL_H__ -D__AP_FIXED_SPECIAL_H__ \
+                   -isystem hw/hls/tb/host -isystem $(AP_TYPES_DIR)/include -I hw/hls/include
+# Vitis HLS runs in hw/build/ so that its logs land there; run_hls.tcl takes the root and
+# steps from the environment.
+HLS_RUN    = mkdir -p hw/build && cd hw/build && HLS_ROOT="$(CURDIR)" HLS_STEPS="$(1)" \
+             HLS_SETS="$(2)" $(VITIS_HLS) -f "$(CURDIR)/hw/hls/run_hls.tcl"
+NEED_VITIS = @command -v $(VITIS_HLS) >/dev/null 2>&1 || { echo "make $(or $(MAKECMDGOALS),$@): \
+needs Vitis HLS 2022.2 or 2023.1 ($(VITIS_HLS) on PATH), which runs on Linux x86-64 only \
+(decisions D1, O1). Here, make hls-host runs the same C code on the vectors." >&2; exit 2; }
+NEED_SETS  = @for d in $(1); do test -f "$$d/meta.json" || { echo "make $@: no vector set \
+$$d: copy vectors/ from the machine that ran make vectors (only vectors/sample is in git)" >&2; \
+exit 2; }; done
+
 .PHONY: help setup test lint data baseline filter-golden train train-report quant vectors \
         personalize \
-        hls-csim hls-cosim ip hls-ip bitstream deploy report
+        hls-params hls-host hls-csim hls-cosim ip hls-ip bitstream deploy report FORCE
 
 help: ## List targets and the phase that builds each one
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -67,14 +101,50 @@ vectors: ## [Phase 5] Write golden test vectors for HLS and the board
 personalize: ## [Phase 6] Build base and per-patient profiles, write the personalisation report
 	$(SEIZURE) personalize $(CFG_ARGS) $(JOBS_ARGS)
 
-hls-csim: ## [Phase 7] HLS C simulation against the golden vectors
-	$(call NOT_YET,7)
+hls-params: $(HLS_PARAMS) ## [Phase 7] Regenerate hw/hls/include/accel_params.h from the config
 
-hls-cosim: ## [Phase 7] HLS RTL co-simulation
-	$(call NOT_YET,7)
+$(HLS_PARAMS): FORCE
+	@$(RUN) python hw/scripts/gen_params.py $(CFG_ARGS) --out $@ --tcl $(HLS_TCL_PARAMS)
 
-ip: ## [Phase 7] Export the seizure_accel IP to hw/build/ip/
-	$(call NOT_YET,7)
+hls-host: $(HOST_TB) ## [Phase 7] Host C check without Vitis: the IP's C code on every local vector set
+	./$(HOST_TB) $(HOST_SETS)
+
+$(HOST_TB): $(HLS_SOURCES) $(HLS_TB) $(HLS_HOST_SHIMS) $(AP_TYPES_DIR)/include/ap_int.h
+	@test "$$(git -C $(AP_TYPES_DIR) rev-parse HEAD)" = "$(AP_TYPES_REV)" || { \
+		echo "make $@: $(AP_TYPES_DIR) is not at commit $(AP_TYPES_REV); delete it and rerun" >&2; \
+		exit 2; }
+	@mkdir -p $(@D)
+	$(CXX) $(HOST_CXXFLAGS) $(filter %.cpp,$^) -o $@
+
+$(AP_TYPES_DIR)/include/ap_int.h:
+	@echo "Fetching AMD's ap_int headers (Apache-2.0) at commit $(AP_TYPES_REV)"
+	@mkdir -p $(AP_TYPES_DIR)
+	git -C $(AP_TYPES_DIR) init -q
+	git -C $(AP_TYPES_DIR) fetch -q --depth 1 $(AP_TYPES_URL) $(AP_TYPES_REV)
+	git -C $(AP_TYPES_DIR) checkout -q FETCH_HEAD
+
+hls-csim: $(HLS_PARAMS) ## [Phase 7] HLS C simulation against the golden vectors (Linux, Vitis HLS)
+	$(NEED_VITIS)
+	$(call NEED_SETS,$(CSIM_SETS))
+	$(call HLS_RUN,csim,$(CSIM_SETS))
+
+hls-cosim: $(HLS_PARAMS) ## [Phase 7] Synthesis, its budget check, then RTL co-simulation (Vitis HLS)
+	$(NEED_VITIS)
+	$(call NEED_SETS,$(COSIM_SETS))
+	@$(MAKE) --no-print-directory $(HLS_SYNTH_STAMP)
+	$(RUN) python hw/scripts/check_hls_report.py $(CFG_ARGS)
+	$(call HLS_RUN,cosim,$(COSIM_SETS))
+
+# Synthesis, rerun only when a source, the parameters (so the config) or the script changes.
+$(HLS_SYNTH_STAMP): $(HLS_SOURCES) hw/hls/run_hls.tcl
+	$(NEED_VITIS)
+	$(call HLS_RUN,synth,)
+	@touch $@
+
+ip: $(HLS_PARAMS) ## [Phase 7] Export the seizure_accel IP to hw/build/ip/ (Vitis HLS)
+	$(NEED_VITIS)
+	@$(MAKE) --no-print-directory $(HLS_SYNTH_STAMP)
+	$(call HLS_RUN,export,)
 
 hls-ip: ip ## [Phase 7] Same as ip (Part C of the spec calls it hls-ip)
 
@@ -86,3 +156,5 @@ deploy: ## [Phase 9] Copy board/, the overlay and profiles to the board (BOARD=<
 
 report: ## [Phase 10] Regenerate every report from results files
 	$(SEIZURE) report $(CFG_ARGS)
+
+FORCE:

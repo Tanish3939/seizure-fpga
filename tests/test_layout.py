@@ -23,6 +23,7 @@ DIRECTORIES = [
     "hw/hls/include",
     "hw/hls/src",
     "hw/hls/tb",
+    "hw/rtl",  # not in SPEC.md's layout; added in Phase 7 for cycle_counter.v (D73, O7)
     "hw/vivado",
     "board/_golden",
     "board/notebooks",

@@ -734,17 +734,100 @@ These numbers suggest that the limit is the model and the few seizures each pati
 
 The profiles stay as committed. Phase 10's final report presents every stage and the curve, and Phase 11's demo swaps between a patient's profiles at runtime.
 
+### D71. Phase 7 without a Vitis machine (O1, HUMAN)
+
+On 2026-12-10, at the start of Phase 7, the user answered O1: there is no Linux x86-64 machine with Vivado and Vitis HLS yet. Phase 7 is therefore written in full on the Mac and checked there as far as a C++ compiler can go (D72). The gate (`make hls-csim hls-cosim hls-ip` and the budget check) waits for such a machine, and Phase 8 waits for the gate. O1 stays open, and so does D0.
+
+### D72. Checking the IP's C code on the Mac (`make hls-host`, user decision)
+
+The user chose to compile the HLS sources on the Mac against AMD's open-source headers.
+
+- **Headers.** github.com/Xilinx/HLS_arbitrary_Precision_Types (Apache-2.0), the open-source release of `ap_int.h` and `ap_fixed.h`, pinned at commit `200a9aecaadf471592558540dc5a88256cbf880f`. Make fetches it into the git-ignored `hw/build/ext/` and refuses any other commit.
+- **Stand-ins.** `hw/hls/tb/host/hls_stream.h` and `ap_axi_sdata.h` replace Vitis's `hls::stream` (a queue) and `ap_axiu<D,0,0,0>` (data, keep, strb, last). They are on the include path only for `make hls-host`; Vitis uses its own. Reading an empty stream aborts, where Vitis C simulation warns and returns a default (the RTL would hang), so the host check is the stricter one.
+- **Apple clang** needs `-D__AP_INT_SPECIAL_H__ -D__AP_FIXED_SPECIAL_H__`: the headers' `std::complex` specialisations are ambiguous there.
+- **Result.** The test bench (D79) is exact on all ten local vector sets: 1,744,032 checks, 0 mismatches, 22 s. As a check of the test bench itself, 13 bugs were planted one at a time (rounding, a convolution index, pooling, the bank a load writes, the alert and settle comparisons, the sign of a2, the CRC check, draining on error 5, early TLAST, the GAP shift, `RESET_FILTER` and settle, `BYPASS_FILTER`), and each one made it fail.
+- **Limits.** This says nothing about synthesis: II, resources, timing and the RTL come only from Vitis (D71).
+
+### D73. `hw/rtl/` added to the layout (O7, user decision)
+
+`hw/rtl/` holds `cycle_counter.v` (Task 7.7), and the layout test lists it. O7 is settled.
+
+### D74. Where Phase 7's numbers come from
+
+- **The header.** `hw/scripts/gen_params.py` writes `hw/hls/include/accel_params.h` from the config and the golden architecture table: the Task 7.1 names, plus the head, the filter's fixed-point widths and the buffer sizes. It refuses shapes the HLS code cannot build, such as a `mac_parallel` that does not divide the output channels. The header is committed, so the C code builds without Python. A test fails if it differs from the script's output for the default config (`make hls-params` regenerates it), and checks the layer table against N9 for v0, v1 and v2 at 4 channels and v1 at 8 (8,722 parameters, 34,880 cycles). The header names the config hash, so any config change regenerates it and reruns synthesis.
+- **Channels.** The header is sized for `hw.max_channels` = 8. Conv1's loop runs the profile's channel count at run time, so a 4-channel profile takes N9's 27,712 MAC cycles and an 8-channel one 34,880.
+- **`HW_VERSION`** = 0x0001_0000 is in `seizure.golden.arch` next to the architecture IDs, so the Phase 9 driver checks the same constant.
+- **Part and clock** come from `hw.part` and `hw.clock_mhz`, written to `hw/build/hls_params.tcl` for `run_hls.tcl`.
+- **The 12.5% clock uncertainty and the budget** are the spec's acceptance numbers (Task 7.9), not tunables, so they live in `run_hls.tcl` and `hw/scripts/check_hls_report.py`, not in the config.
+
+### D75. Cycle counters (Task 7.7)
+
+- **The port.** `timestamp` is `volatile ap_uint<64> &` with `ap_none`, where the spec's signature passes it by value. Vitis HLS reads a value argument once, when the call starts; each read of a volatile reference is its own read of the port. The RTL port is the same 64-bit input.
+- **The reads**, each in a `#pragma HLS protocol fixed` region: when the call starts, before and after `cnn_window`, and right after the last output word. `cycles_total` therefore runs from the start of the call, not from the first input word; Phase 9's driver is to start the DMA before `ap_start`, so that the first word is already waiting. `cycles_compute` covers `cnn_window`, which in `DEBUG_LAYERS` includes streaming the layers out. Both differences are modulo 2^32.
+- **The counter.** `hw/rtl/cycle_counter.v` is free-running with a synchronous active-low reset. Phase 8 clocks and resets it with the IP.
+- **Simulation.** The test bench holds `timestamp` constant, so both counts read 0. Co-simulation's report gives each call's latency.
+- **Risk.** It is not yet known whether Vitis co-simulation accepts several reads of one `ap_none` port. If it does not, or if the counts prove unreliable on the board, the fallback is Task 7.7's: cycles from co-simulation and `perf_counter_ns`, logged.
+
+### D76. Micro-architecture
+
+- **Filter.** One loop over the window's 512 × 8 channel-sample slots, t outer and c inner, at II = 8 (Task 7.5). A `DEPENDENCE` pragma tells HLS that a channel's state is next used 8 iterations later, so the three sections' 72-bit products can share multipliers over those 8 cycles. Slots of channels beyond `n_channels` do nothing, so the filter takes 32,768 cycles per window for any channel count.
+- **Convolution.** One `conv_layer` template. The four nested loops of Task 7.6 (t, then the output-channel group, then c, then k) are one flattened `CONV_MAC` loop with counters, so it pipelines at II = 1 with no flush between inner loops. Weights are reshaped cyclically by `PAR` on the output-channel dimension, which gives one 128-bit read of 16 weights per cycle.
+- **Buffers.** The activation buffers are `[PAR][256]`, reshaped across the 16 lanes. Output channel o sits in lane o % 16 at row (o / 16) · L + t. The filter writes `x8[c][t]` at flat index c · 512 + t, in lane flat % 16. Max-pool works in place in a second pass. GAP and FC are in `head()`.
+- **Estimated latency** from the loop trip counts: `INFER` ≈ 32,768 (filter) + ≈ 35,500 (CNN at 8 channels) ≈ 68,000 cycles, and `DEBUG_LAYERS` ≈ 72,000–75,000, both under the 100,000 budget. Synthesis gives the real figures (D71).
+
+### D77. Transactions and errors
+
+H1–H6 leave these open:
+
+- **TLAST.** Every call sends exactly one word with TLAST, its last word.
+- **Failed calls.** A failed call ends with the status word. The one exception is `FILTER_ONLY` with a missing TLAST (below).
+- **What each error reads:**
+  - error 8 reads nothing;
+  - errors 5 and 7 read the input to its TLAST and discard it;
+  - error 9 for an early TLAST stops reading there; `DEBUG_TAP` has by then sent the `x8` words of the whole input words before it;
+  - error 9 for a missing TLAST: the window is processed, then the input is read to the next TLAST. `FILTER_ONLY` sends the whole `y16` window and reports error 9 in the status register.
+- **`RESET_FILTER`** applies only when the filter runs. `LOAD_PROFILE`, and calls failing with error 5, 7 or 8, leave the filter state alone.
+- **Settled.** The counter counts filtered (not bypassed) samples since the last `RESET_FILTER`, up to `SETTLE_SAMPLES` (7,680). `RESET_FILTER` and error 9 set it back to 0, since the signal broke.
+- **Alert.** Every call that scores a window (all modes but `LOAD_PROFILE` and `FILTER_ONLY`) sets alert to `score > alert_thresh`. A successful load clears it.
+- **Kept values.** `score` and `cycles_compute` keep the last scored window's values through calls that score nothing (H1: "of the last window").
+- **Reset.** `ap_rst_n` resets only the control logic, Vitis's default (`config_rtl -reset control`). The profiles, filter state and flags are static storage initialised by the bitstream, so a PL reset keeps a loaded profile, and a new bitstream starts unloaded with zero state.
+
+### D78. The HLS flow (Task 7.9)
+
+- **Steps.** `hw/hls/run_hls.tcl` runs the steps named in `HLS_STEPS` (`csim`, `synth`, `cosim`, `export`) on the vector sets in `HLS_SETS`. C simulation runs in a project of its own, `hw/build/hls_csim`, so it never discards the synthesized solution in `hw/build/hls` (the spec's project) that co-simulation and export reuse. Make reruns synthesis only when a source, the parameters or the script changes. Export copies `solution1/impl/ip` to `hw/build/ip/`, with `component.xml` at its top, for Phase 8.
+- **Running it.** Make runs Vitis from `hw/build/`, so its logs stay in the git-ignored build tree. The script refuses a repository path containing whitespace: this Mac's path has spaces, so the Linux checkout must not.
+- **Vector sets.** `make hls-csim` uses `vectors/sample`, `chb06`, `chb07` and `chb23`; `make hls-cosim` uses `vectors/sample` and `chb07` (`CSIM_SETS` and `COSIM_SETS` override them). The full sets are git-ignored, so they must be copied to the Linux machine. Co-simulating them runs about 35 million cycles, so expect a long run.
+- **The report check.** `check_hls_report.py` reads `csynth.xml` and the per-module reports, and fails on any of these:
+  - DSP > 40, BRAM_18K / 2 > 40, LUT > 25,000 or FF > 30,000;
+  - an estimated clock over 8.75 ns;
+  - a worst-case call latency over 100,000 cycles, which bounds `INFER`, since `DEBUG_LAYERS` is the longest mode;
+  - a `CONV_MAC`, `POOL_PASS`, `GAP` or `FC` loop missing or not at II = 1;
+  - CNN modules whose summed worst-case latency exceeds N9 at `MAX_CH` plus 10% (38,368 cycles for v1 at 8 channels).
+
+  It was tested on synthetic reports laid out as Vitis HLS 2022.x writes them, so the first real report may need the parser adjusted.
+
+### D79. The test bench (Task 7.8)
+
+- **Arguments.** One or more vector-set directories, from `argv[1]` on. For each set it runs, in order:
+  - the checks before a load: `INFER` and `FILTER_ONLY` give error 7, modes 6 and 7 give error 8;
+  - the load;
+  - the error tests: bad magic, short and long blobs, version, architecture, channel counts and one flipped byte (error 6), each leaving the previous profile active; then the wrong `n_channels` (error 5) and an early and a missing TLAST (error 9);
+  - five passes over every window, each starting with `RESET_FILTER`: `INFER`, `DEBUG_TAP`, `DEBUG_LAYERS`, `FILTER_ONLY`, and a pass that rotates through the modes, where `FEATURES` is checked;
+  - the swap test: a derived profile (FC bias 1 + 1000, a new ID), 10 windows scoring 1000 higher, the original reloaded, 10 windows as before;
+  - a swap from the previous set's profile.
+- **Every call** is checked for status, score, `profile_id`, `hw_version`, TLAST on the last word only, and an input read to its end. Thresholds alternate between the expected score minus 1 and the expected score, which tests the alert bit both ways.
+- **Exit.** The test bench returns 0 only with zero mismatches. It prints up to 10, each with the set, pass, window, tensor, index, expected and actual values.
+
 ## Open questions
 
 I found these while transcribing the spec. CLAUDE.md says not to change contracts silently, so nothing here has been changed. Each one is to be raised when its phase starts.
 
 | # | Phase | Question |
 |---|---|---|
-| O1 | 7–8 | Which Linux x86-64 machine runs Vivado and Vitis HLS? (HUMAN) |
-| O7 | 7 | `hw/rtl/cycle_counter.v` is used but `hw/rtl/` is not in the layout. Proposal: add it. |
+| O1 | 7–8 | Which Linux x86-64 machine runs Vivado and Vitis HLS? (HUMAN) None yet on 2026-12-10, so Phase 7's gate waits (D71). |
 | O8 | 8 | Names disagree. H7 and Definition of done say `seizure_accel.bit` / `.hwh` (DoD puts them in `hw/build/`), but Task 8.2 says `hw/build/out/seizure.bit`. The layout names `bd_pynqz2.tcl` and `build.tcl`, but Phase 8 names `build_bd.tcl` and `build_bitstream.tcl`. The DMA length register is 23-bit in H7 but 26-bit in Task 8.1. |
 | O9 | 9 | `board/` layout: the layout lists `driver.py`, `verify.py` and `benchmark.py`, but Phases 9–11 use `board/driver/seizure_accel.py`, `board/verify/{run_vectors,replay_stream}.py`, `board/benchmark/bench.py` and `board/demo/run_demo.py`. `_golden` lists `filter.py` (the module is `filter_fixed.py`) and also needs `fixed.py` and `alarms.py`. Register offsets come from `ip.register_map` in H1 but from generated constants in Task 9.2. The golden model's optional numba import clashes with R11 on the board. "Unpack output as H4" in Task 9.2 probably means H2. |
 | O10 | 9 | Does `make deploy` use rsync over SSH (Toolchain) or scp (Task 9.1)? |
 | O11 | 10 | The benchmark covers "1, 2, 4 and 8" channels, but H1 allows 2, 4, 6 and 8. The C baseline file is `cnn_int8.c` in the layout but `cnn_int.c` in Task 10.1. Task 10.4 says `channels.selected`, but the key is `data.channels`. |
 
-Settled on 2026-12-07: O2, the validation set (D14), and then O12, folds that lack a class, which replaced that rule (D26); O3, the Snyder example's tolerance (D27); O13, folds that cannot train (D28); O4, the filter's state bound (D37). Settled on 2026-12-08: O5, the parameter counts (D44); O6, the DEBUG_LAYERS element order (D51).
+Settled on 2026-12-07: O2, the validation set (D14), and then O12, folds that lack a class, which replaced that rule (D26); O3, the Snyder example's tolerance (D27); O13, folds that cannot train (D28); O4, the filter's state bound (D37). Settled on 2026-12-08: O5, the parameter counts (D44); O6, the DEBUG_LAYERS element order (D51). Settled on 2026-12-10: O7, `hw/rtl/` in the layout (D73).
