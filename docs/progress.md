@@ -187,11 +187,11 @@ Vivado and Vitis HLS do not run on this Mac (D1), so the gate needs a Linux x86-
 - [x] 7.8 Testbench `tb/tb_seizure_accel.cpp`: a vector-set directory as `argv[1]`; four passes, each after a filter reset: `INFER` (scores), `DEBUG_TAP` (`x8`), `DEBUG_LAYERS` (every layer) and `FILTER_ONLY` (`y16`); negative tests (one flipped byte gives error 6 and leaves the previous profile active; `INFER` before any load gives error 7); a swap test (profile A, 10 windows, profile B, 10 windows); returns 0 only if every comparison is exact, and prints the first mismatch with window, layer, index, expected and actual. Done: exact on all ten local sets with `make hls-host` (D72, D79).
 - [x] 7.9 `run_hls.tcl`: project `hw/build/hls`, part `xc7z020clg400-1`, 10 ns clock with 12.5% uncertainty; `csim_design -argv`, `csynth_design`, `cosim_design -rtl verilog -argv` and `export_design -format ip_catalog`, with an environment variable selecting the steps; `hw/scripts/check_hls_report.py` parses `csynth.xml` and fails on budget violations. Done: dry-run with stand-in Vitis commands; the first real run is the gate (D78).
 
-Status on 2026-12-10: every Phase 7 file is written, and everything this Mac can run passes: `make hls-host` (all ten local vector sets exact, 1,744,032 checks), the parameter and report-check tests, and `make test` (994 passed). The gate waits for a Linux machine with Vitis HLS (O1, D71), so the checks below stay open.
+Status on 2026-12-10: every Phase 7 file is written, and everything this Mac can run passes: `make hls-host` (all ten local vector sets exact, 1,744,032 checks), the parameter and report-check tests, and `make test` (994 passed). There was no Linux machine with Vitis HLS (O1, D71), so the gate runs on a rented Google Cloud machine (D80; steps in `docs/phase7_cloud_gate.md`). The checks below stay open until it has run.
 
 Gate checks:
 
-- [ ] HUMAN: a Linux x86-64 machine with Vivado and Vitis HLS 2022.2 or 2023.1 (O1; versions in D0)
+- [ ] HUMAN: a Linux x86-64 machine with Vivado and Vitis HLS 2022.2 or 2023.1 (O1; versions in D0). A rented Google Cloud machine (D80); the steps are in `docs/phase7_cloud_gate.md`
 - [ ] `make hls-csim`: exact on `vectors/sample` and three full sets
 - [ ] `make hls-cosim`: exact on `vectors/sample` and one full set
 - [ ] `check_hls_report.py` passes the budget

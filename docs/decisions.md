@@ -818,13 +818,24 @@ H1–H6 leave these open:
 - **Every call** is checked for status, score, `profile_id`, `hw_version`, TLAST on the last word only, and an input read to its end. Thresholds alternate between the expected score minus 1 and the expected score, which tests the alert bit both ways.
 - **Exit.** The test bench returns 0 only with zero mismatches. It prints up to 10, each with the set, pass, window, tensor, index, expected and actual values.
 
+### D80. The Phase 7 gate on a rented cloud machine (O1, user decision)
+
+On 2026-12-10 the user asked whether the hardware phases could be skipped. Skipping would end the project as software, since Phases 7–11 all need Vivado. No accuracy result would change, because the golden model is the bit-exact reference the chip must match. The user chose to rent a cloud machine for Phase 7's gate, and to decide about Phases 8–11 with its numbers in hand.
+
+- **Machine.** Google Cloud `e2-standard-8` (8 vCPUs, 32 GB) with Ubuntu 22.04 x86-64 and a 200 GB disk. Google's free trial gives new accounts $300 of credit for 90 days and bills nothing unless the account is upgraded by hand. Its in-browser SSH uploads and downloads files.
+- **Tools.** Vivado ML Standard and Vitis HLS 2023.1, the newest version in D0's range, with Zynq-7000 devices only. AMD's 2023.1 documents list Ubuntu 22.04. Version 2022.2 is used instead if the board's PYNQ image documents it. D0 stays open until the user names the image; the gate log records the tool versions.
+- **Code.** A git bundle of `main` and the three patient vector sets travel as one upload, `hw/build/phase7_upload.tar.gz` (git-ignored). The cloud machine therefore needs no GitHub login, and the commit under test is fixed. A fix travels the same way.
+- **Ubuntu fixes,** from AMD's and users' notes: `libtinfo5` and `libncurses5`, and `LIBRARY_PATH=/usr/lib/x86_64-linux-gnu` so that C simulation links. uv is 0.13.13, as in CI.
+- **Run.** `make -k hls-csim hls-cosim hls-ip`, so one run collects every report even if an early step fails. The steps are in `docs/phase7_cloud_gate.md`.
+- **Results** come back as one archive: the gate log with make's exit status, the commit and `git status`, the C simulation, synthesis and co-simulation reports, and the exported IP.
+
 ## Open questions
 
 I found these while transcribing the spec. CLAUDE.md says not to change contracts silently, so nothing here has been changed. Each one is to be raised when its phase starts.
 
 | # | Phase | Question |
 |---|---|---|
-| O1 | 7–8 | Which Linux x86-64 machine runs Vivado and Vitis HLS? (HUMAN) None yet on 2026-12-10, so Phase 7's gate waits (D71). |
+| O1 | 7–8 | Which Linux x86-64 machine runs Vivado and Vitis HLS? (HUMAN) None yet on 2026-12-10 (D71); then a rented Google Cloud machine for Phase 7's gate (D80). Phase 8's machine is decided after Phase 7. |
 | O8 | 8 | Names disagree. H7 and Definition of done say `seizure_accel.bit` / `.hwh` (DoD puts them in `hw/build/`), but Task 8.2 says `hw/build/out/seizure.bit`. The layout names `bd_pynqz2.tcl` and `build.tcl`, but Phase 8 names `build_bd.tcl` and `build_bitstream.tcl`. The DMA length register is 23-bit in H7 but 26-bit in Task 8.1. |
 | O9 | 9 | `board/` layout: the layout lists `driver.py`, `verify.py` and `benchmark.py`, but Phases 9–11 use `board/driver/seizure_accel.py`, `board/verify/{run_vectors,replay_stream}.py`, `board/benchmark/bench.py` and `board/demo/run_demo.py`. `_golden` lists `filter.py` (the module is `filter_fixed.py`) and also needs `fixed.py` and `alarms.py`. Register offsets come from `ip.register_map` in H1 but from generated constants in Task 9.2. The golden model's optional numba import clashes with R11 on the board. "Unpack output as H4" in Task 9.2 probably means H2. |
 | O10 | 9 | Does `make deploy` use rsync over SSH (Toolchain) or scp (Task 9.1)? |
