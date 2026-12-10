@@ -27,6 +27,12 @@ def fast_cfg(filtered) -> Config:
 
 
 @pytest.fixture(scope="session")
+def fast_overrides() -> tuple[str, ...]:
+    """``FAST`` itself, for tests that add overrides of their own."""
+    return FAST
+
+
+@pytest.fixture(scope="session")
 def fast_args() -> list[str]:
     """``FAST`` as command-line options, so a command sees ``fast_cfg``'s config."""
     return [arg for item in FAST for arg in ("--set", item)]

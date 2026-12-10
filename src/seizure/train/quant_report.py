@@ -20,7 +20,7 @@ from typing import Any
 
 import numpy as np
 
-from seizure.config import Config, config_hash
+from seizure.config import Config, hash_matches
 from seizure.eval.report import NOT_A_DEVICE, _fix, _num, _p, _pct, json_safe, write_report
 from seizure.golden.blob import BlobError, ProfileError, unpack, validate
 from seizure.train.train_fp32 import run_dir as fp32_run_dir
@@ -55,7 +55,7 @@ def _read(path: Path, cfg: Config, what: str, command: str) -> dict[str, Any]:
         results = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise QuantError(f"no {what} results at {path} ({exc}); run `{command}` first") from exc
-    if results.get("config_sha256") != config_hash(cfg):
+    if not hash_matches(results.get("config_sha256"), cfg):
         raise QuantError(f"{path} was written with another config than this one")
     return results
 

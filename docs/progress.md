@@ -146,3 +146,26 @@ Gate checks:
 - [x] `make vectors` twice gives the same SHA-256 for every file
 - [x] `reports/phase5_quant.md` exists
 - [x] `make test` passes
+
+## Phase 6: Personalisation pipeline
+
+Gate: every included patient has all five profiles (`base`, `calibA`, `ftB1`, `ftB2`, `ps`), each passing `blob.validate`; results come from the golden integer model; tests cover the AdaBN statistics changes, the threshold selection and the FC patcher (only FC bytes and the CRC differ).
+
+Runs on the chosen run's config, `configs/experiments/external_ch8.yaml`, as Phase 5 did (D50), so results go under `results/ch8/personalize/`. A fine-tune stage with no labelled interictal windows keeps the previous stage's model, and `ps` is reported missing where it cannot train (user decision, D62).
+
+- [x] Config additions under `personalize:` (`calib_minutes: 60`, `adabn_minutes: 15`, `ft_after_seizures: [1, 2]`, `ft_epochs: 20`, `ft_lr: 5.0e-4`), plus `ft_qat_epochs`, `base_epoch_windows` and `fc_l2`, which the spec leaves open (D63)
+- [x] Protocol per target patient P, chronological, every stage scored on the test blocks after P's 2nd leading seizure: `base` (cross-patient model trained on all other included patients, R6 groups kept together), `calibA` (first `calib_minutes` of settled recording, unlabelled: `input_shift`, AdaBN over the first `adabn_minutes`, re-fold, power-of-two PTQ, threshold from the calibration scores), `ftB1`/`ftB2` (labelled data up to and including the block of P's 1st/2nd leading seizure: `finetune_layers` retrained in FP32 at `ft_lr` for `ft_epochs`, a short QAT pass and export, threshold re-chosen on the latest labelled block), `ps` (all earlier blocks, as in Phase 5)
+- [x] 6.1 `personalize/adabn.py`: `adabn(model_fp32, windows) -> model_fp32` resets and re-estimates BatchNorm running statistics in train mode with no gradient; `ptq_export(model, calib_windows) -> Profile` with power-of-two activation scales from max absolute values on the calibration windows
+- [x] 6.2 `personalize/threshold.py`: `threshold_from_calibration(scores, target_fpr_per_h, refractory_s)` simulates alarms on the calibration stream and picks the lowest threshold meeting the target; when the calibration period is too short to observe that rate, the score quantile matching the target, logged
+- [x] 6.3 `personalize/finetune.py`: everything frozen except `finetune_layers`, class-balanced sampling, early stopping on the most recent labelled block; returns a QAT-exported profile
+- [x] 6.4 `cli personalize` writes `results/personalize/<case>/<stage>/{profile.bin, metrics.json}`
+- [x] 6.5 Stretch (G7): `board/personalize_fc.py` fits a 2-class logistic regression (NumPy, L2, class weights) on `g` feature vectors from the FPGA's FEATURES mode plus labels; quantises with S_W = 2^-f, the largest f keeping max|W| ÷ S_W ≤ 127, and the bias at scale S_W · S_g; patches only the FC section of the current blob, recomputes the CRC and loads it; host tests check the integer FC weights against a host reimplementation on fixed features
+- [x] Tests: AdaBN statistics changes, threshold selection, the FC patcher (only FC bytes and the CRC differ)
+- [ ] Deliverable `reports/phase6_personalization.md`: a per-patient table for base, calibA, ftB1, ftB2 and ps (sensitivity, FPR/h, TiW, IoC, p) and a figure of median IoC across patients by stage (the personalisation curve)
+
+Gate checks:
+
+- [ ] `make personalize`: five profiles per included patient (less the `ps` profiles D62 reports missing), each passing `blob.validate`, all results from the golden model
+- [ ] `reports/phase6_personalization.md` exists
+- [ ] `make test` passes
+- [ ] HUMAN: the user reads the personalisation curve, the main result, and decides whether anything needs re-running before the hardware phases

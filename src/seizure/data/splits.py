@@ -74,6 +74,8 @@ __all__ = [
     "make_folds",
     "rows_from_ranges",
     "save_folds",
+    "select_windows",
+    "tail_fold",
     "training_stream_rows",
 ]
 
@@ -206,15 +208,54 @@ def _make_fold(
     fraction: float,
     window_samples: int,
 ) -> Fold:
-    test_block = blocks[test]
     others = tuple(b.id for b in blocks if b.id != test)
-    pool = _select(train_windows, others, test_block, buffer_s)
+    return tail_fold(
+        name,
+        scheme,
+        train_windows,
+        eval_stream,
+        blocks,
+        train_blocks=others,
+        test=test,
+        buffer_s=buffer_s,
+        val_fraction=fraction,
+        window_samples=window_samples,
+    )
+
+
+def tail_fold(
+    name: str,
+    scheme: str,
+    train_windows: np.ndarray,
+    eval_stream: np.ndarray,
+    blocks: Sequence[Block],
+    *,
+    train_blocks: Sequence[int],
+    test: int | None,
+    buffer_s: float,
+    val_fraction: float,
+    window_samples: int,
+) -> Fold:
+    """A fold that trains on ``train_blocks`` and tests on block ``test``, with the
+    validation tail of D26 (see the module docstring).
+
+    LOSO and chronological folds train on every block but the test block. Phase 6 trains
+    on the blocks before the test period (the ``ps`` reference) and, for a cross-patient
+    base model, on all of a training case's blocks with no test block (``test=None``:
+    no buffer, ``test_block = -1`` and no test rows).
+    """
+    test_block = None if test is None else blocks[test]
+    train_blocks = tuple(int(b) for b in train_blocks)
+    if test is not None and test in train_blocks:
+        raise SplitError(f"{name}: block {test} cannot both train and test")
+    pool = _select(train_windows, train_blocks, test_block, buffer_s)
     label = train_windows["label"]
+    fraction = val_fraction
 
     # Preictal: the latest seizures validate, each with all of its windows.
     preictal = pool & (label == PREICTAL)
     present = set(np.unique(train_windows["seizure_id"][preictal]).tolist())
-    seizures = [b.seizure_id for b in blocks if b.id != test and b.seizure_id in present]
+    seizures = [b.seizure_id for b in blocks if b.id in train_blocks and b.seizure_id in present]
     val_seizures = tuple(seizures[len(seizures) - _tail_count(len(seizures), fraction) :])
     val_preictal = preictal & np.isin(
         train_windows["seizure_id"], np.asarray(val_seizures, dtype=np.int64)
@@ -230,7 +271,7 @@ def _make_fold(
     val_mask = val_preictal | (interictal & late)
 
     # The validation stream runs from the interictal cut on.
-    stream_mask = _select(eval_stream, others, test_block, buffer_s)
+    stream_mask = _select(eval_stream, train_blocks, test_block, buffer_s)
     stream_mask &= eval_stream["t_start"] >= (np.inf if cut is None else cut)
 
     # Validation never shares a sample with training.
@@ -238,17 +279,21 @@ def _make_fold(
     val_mask[val_mask] = ~_shares_samples(train_windows[val_mask], training, window_samples)
     stream_mask[stream_mask] = ~_shares_samples(eval_stream[stream_mask], training, window_samples)
 
+    if test is None:
+        test_rows: Ranges = ()
+    else:
+        test_rows = _ranges((eval_stream["block_id"] == test) & eval_stream["settled"])
     return Fold(
         name=name,
         scheme=scheme,
-        test_block=test,
-        train_blocks=others,
+        test_block=-1 if test is None else test,
+        train_blocks=train_blocks,
         val_seizures=val_seizures,
         val_interictal_from_s=cut,
         train_rows=_ranges(train_mask),
         val_rows=_ranges(val_mask),
         val_stream_rows=_ranges(stream_mask),
-        test_stream_rows=_ranges((eval_stream["block_id"] == test) & eval_stream["settled"]),
+        test_stream_rows=test_rows,
     )
 
 
@@ -468,11 +513,24 @@ def load_folds(path: Path) -> tuple[list[Block], list[Fold], dict]:
     return blocks, folds, data
 
 
-def _select(table: np.ndarray, allowed: Sequence[int], test: Block, buffer_s: float) -> np.ndarray:
+def select_windows(
+    table: np.ndarray, allowed: Sequence[int], test: Block | None, buffer_s: float
+) -> np.ndarray:
+    """Mask of the settled windows of the ``allowed`` blocks outside ``buffer_s`` of the
+    ``test`` block, less any that are preictal for the test seizure: the windows a fold
+    may train on. With ``test=None`` only the blocks and the settled flag count."""
+    return _select(table, allowed, test, buffer_s)
+
+
+def _select(
+    table: np.ndarray, allowed: Sequence[int], test: Block | None, buffer_s: float
+) -> np.ndarray:
     """Settled windows of the ``allowed`` blocks outside the buffer around ``test``, less
     any that are preictal for the test seizure."""
     in_blocks = np.isin(table["block_id"], np.asarray(allowed, dtype=np.int32))
     in_blocks &= table["settled"]  # Task 3.4: unsettled windows leave every fold (D38)
+    if test is None:
+        return in_blocks
     near_test = (table["t_end"] > test.start_s - buffer_s) & (
         table["t_start"] < test.end_s + buffer_s
     )

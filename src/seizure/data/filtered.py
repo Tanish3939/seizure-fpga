@@ -75,8 +75,10 @@ __all__ = [
     "filter_case",
     "filter_segment",
     "hist_percentile",
+    "percentile_name",
     "run_filter_golden",
     "saturated_count",
+    "shift_for_percentile",
 ]
 
 log = logging.getLogger(__name__)
@@ -177,11 +179,22 @@ def hist_percentile(abs_hist: np.ndarray, q: Fraction | int | float) -> Fraction
 
 def choose_input_shift(abs_hist: np.ndarray, q: Fraction = INPUT_SHIFT_PERCENTILE) -> int:
     """Task 3.5: the smallest s in [0, 15] with ``percentile(|y16|, q) / 2^s <= 127``."""
-    p = hist_percentile(abs_hist, q)
+    return shift_for_percentile(hist_percentile(abs_hist, q))
+
+
+def shift_for_percentile(p: Fraction | float) -> int:
+    """Task 3.5's rule for a known percentile ``p`` of |y16|: the smallest s in [0, 15]
+    with ``p / 2^s <= 127``."""
     for s in range(_MAX_SHIFT + 1):
         if p <= _X8_MAX * (1 << s):
             return s
     raise AssertionError(f"no shift fits percentile {float(p)}; int16 values cannot do this")
+
+
+def percentile_name(q: Fraction = INPUT_SHIFT_PERCENTILE) -> str:
+    """The key of percentile ``q`` in a case's ``abs_percentiles`` (``"p99.9"`` for the
+    input-shift percentile)."""
+    return _pname(q)
 
 
 def saturated_count(signed_hist: np.ndarray, shift: int) -> int:

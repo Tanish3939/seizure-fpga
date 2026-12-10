@@ -57,6 +57,7 @@ __all__ = [
     "SkippedFold",
     "Summary",
     "evaluate_fold",
+    "evaluate_test",
     "plan_fold",
     "pool_patient",
     "skip_reason",
@@ -266,30 +267,83 @@ def evaluate_fold(
         sop_s=sop_s,
         onsets=plan.threshold_onsets,
     )
-    test = eval_stream[plan.test_rows]
-    test_scores = scores[plan.test_rows]
-    smoothed = smooth(test_scores, plan.test_breaks, cfg.alarms.smooth_windows)
-    alarms = raise_alarms(test["t_end"], smoothed, choice.threshold, cfg.refractory_s)
+    return evaluate_test(
+        scores,
+        eval_stream,
+        plan.test_rows,
+        cfg,
+        threshold=choice.threshold,
+        case=plan.case,
+        fold=plan.fold.name,
+        scheme=plan.fold.scheme,
+        test_block=plan.fold.test_block,
+        test_onset_s=plan.test_onset_s,
+        all_onsets=plan.all_onsets,
+        threshold_source=plan.threshold_source,
+        threshold_interictal_h=choice.interictal_h,
+        threshold_false_alarms=choice.false_alarms,
+        val_interictal_h=plan.val_interictal_h,
+    )
+
+
+def evaluate_test(
+    scores: np.ndarray,
+    eval_stream: np.ndarray,
+    test_rows: np.ndarray,
+    cfg: Config,
+    *,
+    threshold: float,
+    case: str,
+    fold: str,
+    scheme: str,
+    test_block: int,
+    test_onset_s: float,
+    all_onsets: Sequence[float],
+    threshold_source: str,
+    threshold_interictal_h: float,
+    threshold_false_alarms: int,
+    val_interictal_h: float,
+) -> FoldEval:
+    """Alarms and events of one test block at a given threshold.
+
+    ``scores`` hold one score per ``eval_stream`` row; only ``test_rows`` (the block's
+    settled windows, in time order) are read. Smoothing restarts where those rows jump
+    or a segment starts. Phase 6 scores every stage of a patient this way, each with the
+    threshold its stage chose.
+    """
+    scores = np.asarray(scores, dtype=np.float64)
+    if scores.shape != (eval_stream.size,):
+        raise ValueError(
+            f"expected one score per stream window ({eval_stream.size}), got {scores.shape}"
+        )
+    hop = cfg.data.eval_hop_s
+    sph_s, sop_s = cfg.labels.sph_min * 60.0, cfg.labels.sop_min * 60.0
+    test_rows = np.asarray(test_rows, dtype=np.int64)
+    breaks = stream_breaks(test_rows, eval_stream["segment_break"])
+    test = eval_stream[test_rows]
+    test_scores = scores[test_rows]
+    smoothed = smooth(test_scores, breaks, cfg.alarms.smooth_windows)
+    alarms = raise_alarms(test["t_end"], smoothed, threshold, cfg.refractory_s)
     events = score_events(
         alarms,
         test,
-        scored_onsets=[plan.test_onset_s],
-        all_onsets=plan.all_onsets,
+        scored_onsets=[test_onset_s],
+        all_onsets=all_onsets,
         sph_s=sph_s,
         sop_s=sop_s,
         hop_s=hop,
     )
     starts, ends = stream_time(test, hop)
     return FoldEval(
-        case=plan.case,
-        fold=plan.fold.name,
-        scheme=plan.fold.scheme,
-        test_block=plan.fold.test_block,
-        threshold=choice.threshold,
-        threshold_source=plan.threshold_source,
-        threshold_interictal_h=choice.interictal_h,
-        threshold_false_alarms=choice.false_alarms,
-        val_interictal_h=plan.val_interictal_h,
+        case=case,
+        fold=fold,
+        scheme=scheme,
+        test_block=test_block,
+        threshold=float(threshold),
+        threshold_source=threshold_source,
+        threshold_interictal_h=float(threshold_interictal_h),
+        threshold_false_alarms=int(threshold_false_alarms),
+        val_interictal_h=float(val_interictal_h),
         events=events,
         test_starts=starts,
         test_ends=ends,

@@ -54,7 +54,7 @@ import numpy as np
 import torch
 from sklearn.metrics import roc_auc_score
 
-from seizure.config import Config, config_hash
+from seizure.config import Config, config_hash, config_hashes
 from seizure.data.build import provenance
 from seizure.data.labels import INTERICTAL, PREICTAL
 from seizure.eval.alarms import MIN_VAL_INTERICTAL_H, PERCENTILE_STEP, smooth
@@ -217,9 +217,13 @@ def alert_threshold(threshold: float) -> int:
 
 
 def load_fp32(
-    cfg: Config, task: FoldTask, input_shift: int, base_sha: str
+    cfg: Config, task: FoldTask, input_shift: int, base_sha: str | Sequence[str]
 ) -> tuple[SeizureNet1D, str]:
-    """The Phase 4 model of ``task`` and its file's SHA-256, checked against the config."""
+    """The Phase 4 model of ``task`` and its file's SHA-256, checked against the config.
+
+    ``base_sha`` is the hash of the config the FP32 models were trained with, or every
+    hash they may have recorded (:func:`~seizure.config.config_hashes`, D63)."""
+    accepted = (base_sha,) if isinstance(base_sha, str) else tuple(base_sha)
     folder = fp32_run_dir(cfg) / task.case / f"fold_{task.index}"
     path = folder / "model.pt"
     try:
@@ -230,7 +234,7 @@ def load_fp32(
             f"no FP32 model for {task.case} {task.fold} at {folder} ({exc}); run "
             "`seizure train` (make train) with this config first"
         ) from exc
-    if metrics.get("config_sha256") != base_sha:
+    if metrics.get("config_sha256") not in accepted:
         raise QuantError(f"{path} was trained with another config than this run's")
     saved = torch.load(path, weights_only=True)
     expected = {
@@ -283,7 +287,9 @@ def score_rows(
 # --------------------------------------------------------------------- one fold
 
 
-def run_task(task: FoldTask, cfg: Config, out_root: Path, base_sha: str) -> TaskResult:
+def run_task(
+    task: FoldTask, cfg: Config, out_root: Path, base_sha: str | Sequence[str]
+) -> TaskResult:
     """QAT (or reload) one model, score the rows the harness reads, evaluate; for INT8,
     write the profile."""
     began = time.monotonic()
@@ -330,7 +336,12 @@ def run_task(task: FoldTask, cfg: Config, out_root: Path, base_sha: str) -> Task
 
 
 def _train_and_score(
-    task: FoldTask, cfg: Config, data: CaseData, plans: Sequence[FoldPlan], out: Path, base_sha: str
+    task: FoldTask,
+    cfg: Config,
+    data: CaseData,
+    plans: Sequence[FoldPlan],
+    out: Path,
+    base_sha: str | Sequence[str],
 ) -> tuple[dict[str, Any], np.ndarray, np.ndarray | None, np.ndarray, Export | None]:
     threads = torch.get_num_threads()
     deterministic = torch.are_deterministic_algorithms_enabled()
@@ -598,7 +609,9 @@ def run_qat(
     """One QAT run over every trained fold of the included cases (or ``cases``); writes
     and returns its ``results.json``. ``base`` is the config the FP32 models were trained
     with (default ``cfg``); the INT4 run passes the INT8 run's config."""
-    base_sha = config_hash(cfg if base is None else base)
+    base_cfg = cfg if base is None else base
+    base_sha = config_hash(base_cfg)
+    accepted = config_hashes(base_cfg)  # FP32 models trained before Phase 6's keys (D63)
     selected = _included(cfg, cases)
     tasks: list[FoldTask] = []
     skipped: list[SkippedFold] = []
@@ -621,7 +634,7 @@ def run_qat(
         jobs,
     )
     ordered = sorted(tasks, key=lambda t: (-t.n_train, t.case, t.fold))
-    done = _run_all(ordered, cfg, out_root, jobs, base_sha)
+    done = _run_all(ordered, cfg, out_root, jobs, accepted)
     results = _assemble(selected, done, skipped, cfg, base_sha)
     write_results(out_root / "results.json", results)
     v = results["validation"]
@@ -635,7 +648,11 @@ def run_qat(
 
 
 def _run_all(
-    tasks: Sequence[FoldTask], cfg: Config, out_root: Path, jobs: int, base_sha: str
+    tasks: Sequence[FoldTask],
+    cfg: Config,
+    out_root: Path,
+    jobs: int,
+    base_sha: str | Sequence[str],
 ) -> list[TaskResult]:
     done: list[TaskResult] = []
     failures: list[str] = []

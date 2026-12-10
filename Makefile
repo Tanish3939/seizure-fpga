@@ -64,8 +64,8 @@ quant: ## [Phase 5] Run QAT, export INT8 profiles, write the quantisation report
 vectors: ## [Phase 5] Write golden test vectors for HLS and the board
 	$(SEIZURE) vectors $(CFG_ARGS)
 
-personalize: ## [Phase 6] Build base and per-patient profiles
-	$(SEIZURE) personalize $(CFG_ARGS)
+personalize: ## [Phase 6] Build base and per-patient profiles, write the personalisation report
+	$(SEIZURE) personalize $(CFG_ARGS) $(JOBS_ARGS)
 
 hls-csim: ## [Phase 7] HLS C simulation against the golden vectors
 	$(call NOT_YET,7)

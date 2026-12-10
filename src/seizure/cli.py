@@ -14,6 +14,7 @@ accident.
     seizure train-report --run configs/default.yaml ...     # variant choice, Phase 4 report
     seizure quant --jobs 4                                  # INT8 and INT4 QAT, profiles, report
     seizure vectors                                         # golden test vectors
+    seizure personalize --jobs 8                            # Phase 6 stages, profiles, report
 """
 
 from __future__ import annotations
@@ -46,7 +47,6 @@ Handler = Callable[[Config, argparse.Namespace], int]
 
 #: Sub-commands still to be built: name -> (phase that builds it, help text).
 STUBS: dict[str, tuple[int, str]] = {
-    "personalize": (6, "build base and per-patient profiles"),
     "report": (10, "regenerate every report from results files"),
     "external-test": (10, "run the one-time Siena external test (R7)"),
 }
@@ -267,6 +267,25 @@ def _cmd_quant(cfg: Config, args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_personalize(cfg: Config, args: argparse.Namespace) -> int:
+    from seizure.personalize.pipeline import PersonalizeError, run_personalize
+    from seizure.personalize.report import run_personalize_report
+
+    try:
+        results = run_personalize(cfg, _selected_cases(cfg, args), jobs=args.jobs)
+        run_personalize_report(cfg, Path(args.report))
+    except PersonalizeError as exc:
+        print(f"seizure personalize: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    curve = ", ".join(f"{stage} {s['median_ioc']:+.3f}" for stage, s in results["summary"].items())
+    n = sum(1 for row in results["patients"].values() for cell in row.values() if "result" in cell)
+    print(
+        f"{len(results['cases'])} patients, {n} profiles; median IoC by stage: {curve}; "
+        f"report: {args.report}"
+    )
+    return 0
+
+
 def _cmd_vectors(cfg: Config, args: argparse.Namespace) -> int:
     from seizure.data.vectors import VectorsError, run_vectors
 
@@ -417,6 +436,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="where to write the Phase 5 report (default: reports/phase5_quant.md)",
     )
     quant_cmd.set_defaults(handler=_cmd_quant)
+    personalize_cmd = sub.add_parser(
+        "personalize",
+        parents=[common, jobs],
+        help="build the base and per-patient profiles of every stage, write the report [Phase 6]",
+    )
+    personalize_cmd.add_argument(
+        "--report",
+        default="reports/phase6_personalization.md",
+        metavar="PATH",
+        help="where to write the Phase 6 report (default: reports/phase6_personalization.md)",
+    )
+    personalize_cmd.set_defaults(handler=_cmd_personalize)
     vectors_cmd = sub.add_parser(
         "vectors",
         parents=[common],

@@ -209,15 +209,21 @@ def fit(
     log_prefix: str = "",
     epochs: int | None = None,
     lr: float | None = None,
+    epoch_windows: int | None = None,
 ) -> FitResult:
     """Train with early stopping on validation window AUC; leave the best weights loaded.
 
     ``epochs`` and ``lr`` default to ``train.epochs_fp32`` and ``train.lr``; QAT passes
-    ``train.epochs_qat`` and ``train.lr_qat`` (Task 5.3).
+    ``train.epochs_qat`` and ``train.lr_qat`` (Task 5.3). An epoch draws as many windows
+    as the training set holds (D45), or ``epoch_windows`` when given (the cross-patient
+    base models of Phase 6, D63). Parameters with ``requires_grad`` off stay as they are.
     """
     tc = cfg.train
     max_epochs = tc.epochs_fp32 if epochs is None else epochs
     rate = tc.lr if lr is None else lr
+    draws = len(train_ds) if epoch_windows is None else int(epoch_windows)
+    if draws < 2:
+        raise TrainError(f"{log_prefix}an epoch must draw at least two windows, got {draws}")
     counts = np.bincount(train_ds.labels, minlength=2)
     if counts.min() == 0:
         raise TrainError(f"{log_prefix}training windows hold one class only: {counts.tolist()}")
@@ -227,11 +233,14 @@ def fit(
     weights = torch.as_tensor(1.0 / counts[train_ds.labels], dtype=torch.float64)
     sampler = WeightedRandomSampler(
         weights,
-        num_samples=len(train_ds),
+        num_samples=draws,
         replacement=True,
         generator=torch.Generator().manual_seed(sampler_seed),
     )
-    optimizer = torch.optim.AdamW(model.parameters(), lr=rate, weight_decay=tc.weight_decay)
+    trainable = [p for p in model.parameters() if p.requires_grad]
+    if not trainable:
+        raise TrainError(f"{log_prefix}the model has no trainable parameters")
+    optimizer = torch.optim.AdamW(trainable, lr=rate, weight_decay=tc.weight_decay)
     best_auc, best_epoch, best_state = -np.inf, 0, None
     best_scores = np.zeros(0)
     history: list[dict[str, float]] = []
@@ -239,7 +248,7 @@ def fit(
     for epoch in range(1, max_epochs + 1):
         began = time.monotonic()
         model.train()
-        order = np.fromiter(iter(sampler), dtype=np.int64, count=len(train_ds))
+        order = np.fromiter(iter(sampler), dtype=np.int64, count=draws)
         loss_sum, seen = 0.0, 0
         for a in range(0, order.size, tc.batch_size):
             index = order[a : a + tc.batch_size]

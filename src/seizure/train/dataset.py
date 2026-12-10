@@ -45,6 +45,8 @@ __all__ = [
     "SPLITS",
     "CaseData",
     "DatasetError",
+    "PooledWindows",
+    "RowWindows",
     "WindowDataset",
     "fold_input_shifts",
     "jitter_bounds",
@@ -208,42 +210,35 @@ def jitter_bounds(
     return lo, hi
 
 
-class WindowDataset(Dataset):
-    """The labelled, settled windows of one split of one fold.
+class RowWindows(Dataset):
+    """The labelled, settled windows among ``rows`` of one of a case's window tables, as
+    CNN inputs with the given input shift.
 
-    ``split`` is ``"train"`` or ``"val"`` (rows of the training table, Task 1.7) or
-    ``"test"`` (the test block's labelled windows of the evaluation stream). ``fold`` is
-    a :class:`~seizure.data.splits.Fold` or a fold name. Pass ``data`` to share one
-    :class:`CaseData` between datasets, and ``rng`` to seed the augmentation.
+    ``table`` is ``data.train_windows`` or ``data.eval_stream``; augmentation (D46) needs
+    the training table, whose hop the time jitter respects. Rows are kept in ascending
+    order. Phase 6 builds its datasets this way; :class:`WindowDataset` picks the rows
+    and the shift of a fold's split.
     """
 
     def __init__(
         self,
-        case: str,
-        fold: Fold | str,
-        split: str,
+        data: CaseData,
+        table: np.ndarray,
+        rows: np.ndarray,
+        input_shift: int,
         cfg: Config,
         augment: bool = False,
         *,
-        data: CaseData | None = None,
         rng: np.random.Generator | None = None,
     ) -> None:
-        if split not in SPLITS:
-            raise ValueError(f"split must be one of {SPLITS}, got {split!r}")
-        if augment and split != "train":
-            raise ValueError("augmentation is for the training split only")
-        self.data = data if data is not None else CaseData(case, cfg)
-        if self.data.case != case:
-            raise ValueError(f"data are for {self.data.case}, not {case}")
-        self.fold = fold if isinstance(fold, Fold) else self.data.fold(fold)
-        self.split = split
-        self.input_shift = self.data.shifts[self.fold.name]
-        if split == "test":
-            self.table, ranges = self.data.eval_stream, self.fold.test_stream_rows
-        else:
-            self.table = self.data.train_windows
-            ranges = self.fold.train_rows if split == "train" else self.fold.val_rows
-        rows = rows_from_ranges(ranges)
+        if augment and table is not data.train_windows:
+            raise ValueError("augmentation is for windows of the training table only")
+        if not 0 <= int(input_shift) <= 15:
+            raise ValueError(f"input_shift must lie in [0, 15], got {input_shift}")
+        self.data = data
+        self.table = table
+        self.input_shift = int(input_shift)
+        rows = np.unique(np.asarray(rows, dtype=np.int64))
         keep = (self.table["label"][rows] >= 0) & self.table["settled"][rows]
         self.rows = rows[keep]
         self.labels = self.table["label"][self.rows].astype(np.int64)
@@ -279,3 +274,84 @@ class WindowDataset(Dataset):
             y16 = scale_y16(y16, factor)
         x8 = to_x8(y16, self.input_shift)
         return torch.from_numpy(x8.astype(np.float32)), torch.from_numpy(self.labels[index])
+
+
+class WindowDataset(RowWindows):
+    """The labelled, settled windows of one split of one fold.
+
+    ``split`` is ``"train"`` or ``"val"`` (rows of the training table, Task 1.7) or
+    ``"test"`` (the test block's labelled windows of the evaluation stream). ``fold`` is
+    a :class:`~seizure.data.splits.Fold` or a fold name. Pass ``data`` to share one
+    :class:`CaseData` between datasets, and ``rng`` to seed the augmentation.
+    """
+
+    def __init__(
+        self,
+        case: str,
+        fold: Fold | str,
+        split: str,
+        cfg: Config,
+        augment: bool = False,
+        *,
+        data: CaseData | None = None,
+        rng: np.random.Generator | None = None,
+    ) -> None:
+        if split not in SPLITS:
+            raise ValueError(f"split must be one of {SPLITS}, got {split!r}")
+        if augment and split != "train":
+            raise ValueError("augmentation is for the training split only")
+        data = data if data is not None else CaseData(case, cfg)
+        if data.case != case:
+            raise ValueError(f"data are for {data.case}, not {case}")
+        self.fold = fold if isinstance(fold, Fold) else data.fold(fold)
+        self.split = split
+        if split == "test":
+            table, ranges = data.eval_stream, self.fold.test_stream_rows
+        else:
+            table = data.train_windows
+            ranges = self.fold.train_rows if split == "train" else self.fold.val_rows
+        super().__init__(
+            data,
+            table,
+            rows_from_ranges(ranges),
+            data.shifts[self.fold.name],
+            cfg,
+            augment,
+            rng=rng,
+        )
+
+
+class PooledWindows:
+    """Several :class:`RowWindows` read as one dataset, in order: what
+    :func:`seizure.train.train_fp32.fit` and ``predict`` need (``labels``, ``len`` and
+    ``batch``). Phase 6 pools the windows of several cases this way for a cross-patient
+    model; each part keeps its own input shift and augmentation generator."""
+
+    def __init__(self, parts: list[RowWindows]) -> None:
+        if not parts:
+            raise ValueError("a pooled dataset needs at least one part")
+        self.parts = list(parts)
+        sizes = np.asarray([len(p) for p in self.parts], dtype=np.int64)
+        self.offsets = np.concatenate([[0], np.cumsum(sizes)])
+        self.labels = np.concatenate([p.labels for p in self.parts])
+
+    def __len__(self) -> int:
+        return int(self.offsets[-1])
+
+    def batch(self, index: np.ndarray) -> tuple[torch.Tensor, torch.Tensor]:
+        """Windows ``index`` of the pooled dataset, in the order given."""
+        index = np.asarray(index, dtype=np.int64)
+        if index.size and (index.min() < 0 or index.max() >= len(self)):
+            raise IndexError(f"index outside the {len(self)} pooled windows")
+        part_of = np.searchsorted(self.offsets, index, side="right") - 1
+        first = self.parts[0]
+        n_ch, width = len(first.data.timeline.channels), first.data.window
+        x = torch.empty((index.size, n_ch, width), dtype=torch.float32)
+        y = torch.empty(index.size, dtype=torch.int64)
+        for p in np.unique(part_of).tolist():
+            where = np.flatnonzero(part_of == p)
+            xp, yp = self.parts[p].batch(index[where] - self.offsets[p])
+            at = torch.from_numpy(where)
+            x[at] = xp
+            y[at] = yp
+        return x, y

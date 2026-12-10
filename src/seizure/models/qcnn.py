@@ -29,7 +29,8 @@ up to a power of two; QAT then learns them (decision D53).
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import math
+from collections.abc import Iterable, Sequence
 from contextlib import AbstractContextManager
 from typing import Any
 
@@ -50,8 +51,10 @@ __all__ = [
     "RoundHalfUpSte",
     "Uint8ActPoT",
     "calibrate",
+    "calibrate_max_abs",
     "exact_convs",
     "layer_scales",
+    "set_activation_stat",
 ]
 
 
@@ -216,6 +219,62 @@ def calibrate(model: QuantSeizureNet, batches: Iterable[torch.Tensor]) -> int:
     for scaling in _act_scalings(model):
         scaling.init_scale()
     return n
+
+
+@torch.no_grad()
+def set_activation_stat(model: QuantSeizureNet, layer: int, stat: float) -> None:
+    """Fix the activation scale after convolution ``layer`` (0-based) from the statistic
+    ``stat``, as :func:`calibrate` does with its averaged percentiles: the scale becomes
+    ``2^ceil(log2(stat / 2^act_bits))``, the smallest power of two whose
+    ``2^act_bits`` steps reach ``stat``."""
+    if not (math.isfinite(stat) and stat > 0):
+        raise ValueError(f"conv{layer + 1}: an activation statistic must be positive, got {stat}")
+    (scaling,) = _act_scalings(model.relus[layer])
+    scaling.counter = 0
+    scaling.buffer.fill_(stat)
+    scaling.value.fill_(1.0)
+    scaling.init_scale()
+
+
+@torch.no_grad()
+def calibrate_max_abs(model: QuantSeizureNet, batches: Sequence[torch.Tensor]) -> list[float]:
+    """Set the activation scales from the largest activations of ``batches`` (Phase 6's
+    post-training quantisation, Task 6.1); returns those maxima, conv1 first. ``batches``
+    is read once per layer.
+
+    Layer by layer: with the earlier scales already fixed, the batches run through the
+    quantised network up to the layer, and its scale is fixed (by
+    :func:`set_activation_stat`) to cover the largest value after ReLU. Every scale is
+    thus a power of two that no calibration window saturates by more than one step. The
+    model is left in eval mode.
+    """
+    if len(batches) == 0:
+        raise ValueError("calibration needs at least one batch")
+    model.eval()
+    maxima: list[float] = []
+    for layer in range(len(model.convs)):
+        largest = 0.0
+        for x in batches:
+            q = model.quant_input(x)
+            with exact_convs():
+                for i, (conv, relu, pool) in enumerate(
+                    zip(model.convs, model.relus, model.pools, strict=True)
+                ):
+                    c = conv(q)
+                    if i == layer:
+                        largest = max(largest, float(torch.relu(c.value).max()))
+                        break
+                    q = relu(c)
+                    if pool > 1:
+                        q = F.max_pool1d(q, pool)
+        if largest <= 0.0:
+            raise ValueError(
+                f"conv{layer + 1}: every activation is 0 on the calibration windows, so no "
+                "scale can be chosen"
+            )
+        set_activation_stat(model, layer, largest)
+        maxima.append(largest)
+    return maxima
 
 
 @torch.no_grad()

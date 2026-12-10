@@ -27,14 +27,17 @@ from seizure.golden.arch import ALLOWED_N_CHANNELS, HEAD_CHANNELS, HEAD_LENGTH, 
 
 __all__ = [
     "ALLOWED_N_CHANNELS",
+    "LATER_KEYS",
     "VARIANT_LAYERS",
     "Config",
     "ConfigError",
     "canonical_json",
     "config_hash",
+    "config_hashes",
     "config_to_dict",
     "conv_out_len",
     "dump_config",
+    "hash_matches",
     "layer_lengths",
     "load_config",
 ]
@@ -256,6 +259,34 @@ class PersonalizeCfg(_Section):
         tuple[Literal["fc", "conv3", "conv3_affine"], ...], Field(min_length=1)
     ]
     min_seizures_for_finetune: NonNegInt
+    calib_minutes: PosFloat
+    adabn_minutes: PosFloat
+    ft_after_seizures: Annotated[tuple[PosInt, ...], Field(min_length=1)]
+    ft_epochs: PosInt
+    ft_lr: PosFloat
+    ft_qat_epochs: PosInt
+    base_epoch_windows: PosInt
+    fc_l2: PosFloat
+
+    @model_validator(mode="after")
+    def _checks(self) -> PersonalizeCfg:
+        if self.adabn_minutes > self.calib_minutes:
+            raise ValueError(
+                f"personalize.adabn_minutes ({self.adabn_minutes}) exceeds "
+                f"personalize.calib_minutes ({self.calib_minutes}); AdaBN uses the start of "
+                "the calibration period"
+            )
+        after = self.ft_after_seizures
+        if list(after) != sorted(set(after)):
+            raise ValueError(f"personalize.ft_after_seizures must increase strictly, got {after}")
+        if after[0] < self.min_seizures_for_finetune:
+            raise ValueError(
+                f"personalize.ft_after_seizures starts at {after[0]}, below "
+                f"personalize.min_seizures_for_finetune ({self.min_seizures_for_finetune})"
+            )
+        if len(set(self.finetune_layers)) != len(self.finetune_layers):
+            raise ValueError(f"personalize.finetune_layers repeats a layer: {self.finetune_layers}")
+        return self
 
 
 class HwCfg(_Section):
@@ -311,6 +342,24 @@ class Config(_Section):
             raise ValueError(
                 f"{len(self.data.channels)} channels exceed "
                 f"hw.max_channels = {self.hw.max_channels}"
+            )
+        hop = self.data.eval_hop_s
+        for key, minutes, least in (
+            ("personalize.calib_minutes", self.personalize.calib_minutes, 1),
+            ("personalize.adabn_minutes", self.personalize.adabn_minutes, 2),
+        ):
+            windows = minutes * 60.0 / hop
+            if abs(windows - round(windows)) > 1e-9 or round(windows) < least:
+                raise ValueError(
+                    f"{key} × 60 / data.eval_hop_s = {windows} must be a whole number of "
+                    f"evaluation windows, at least {least}"
+                )
+        last = max(self.personalize.ft_after_seizures)
+        if last >= self.labels.min_leading_seizures:
+            raise ValueError(
+                f"personalize.ft_after_seizures reaches seizure {last}, but an included patient "
+                f"may have only labels.min_leading_seizures = {self.labels.min_leading_seizures} "
+                "leading seizures, which leaves no test block after it"
             )
         nyquist = fs / 2
         if self.filter.bandpass_hz[1] >= nyquist or self.filter.notch_hz >= nyquist:
@@ -383,20 +432,59 @@ def dump_config(cfg: Config) -> str:
     return yaml.safe_dump(config_to_dict(cfg), sort_keys=False, default_flow_style=None)
 
 
+#: Keys added to the config after earlier phases recorded results with it, oldest first,
+#: as ``(phase, section, keys)`` (decision D63). No earlier phase reads them, so a result
+#: an earlier phase made with a config recorded the hash of that config without them.
+LATER_KEYS: tuple[tuple[int, str, tuple[str, ...]], ...] = (
+    (
+        6,
+        "personalize",
+        (
+            "calib_minutes",
+            "adabn_minutes",
+            "ft_after_seizures",
+            "ft_epochs",
+            "ft_lr",
+            "ft_qat_epochs",
+            "base_epoch_windows",
+            "fc_l2",
+        ),
+    ),
+)
+
+
+def _canonical(tree: dict[str, Any]) -> str:
+    return json.dumps(
+        tree, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
+    )
+
+
 def canonical_json(cfg: Config) -> str:
     """Canonical JSON form: sorted keys, no whitespace, ASCII only."""
-    return json.dumps(
-        config_to_dict(cfg),
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=True,
-        allow_nan=False,
-    )
+    return _canonical(config_to_dict(cfg))
 
 
 def config_hash(cfg: Config) -> str:
     """SHA-256 of the canonical JSON; stored with every result (R12)."""
     return hashlib.sha256(canonical_json(cfg).encode("ascii")).hexdigest()
+
+
+def config_hashes(cfg: Config) -> tuple[str, ...]:
+    """:func:`config_hash` of ``cfg``, then the hash of ``cfg`` without the keys of each
+    later phase in :data:`LATER_KEYS`, the latest phase's removed first: every hash that a
+    result made with ``cfg`` can have recorded, by whichever phase made it (D63)."""
+    tree = config_to_dict(cfg)
+    hashes = [config_hash(cfg)]
+    for _, section, keys in reversed(LATER_KEYS):
+        tree = {**tree, section: {k: v for k, v in tree[section].items() if k not in keys}}
+        hashes.append(hashlib.sha256(_canonical(tree).encode("ascii")).hexdigest())
+    return tuple(hashes)
+
+
+def hash_matches(recorded: object, cfg: Config) -> bool:
+    """Whether a result that recorded the config hash ``recorded`` was made with ``cfg``,
+    by the current phase or by an earlier one before later phases added keys (D63)."""
+    return isinstance(recorded, str) and recorded in config_hashes(cfg)
 
 
 def _read_mapping(path: Path) -> dict[str, Any]:

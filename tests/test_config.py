@@ -12,13 +12,16 @@ import yaml
 from pydantic import ValidationError
 
 from seizure.config import (
+    LATER_KEYS,
     VARIANT_LAYERS,
     Config,
     ConfigError,
     canonical_json,
     config_hash,
+    config_hashes,
     config_to_dict,
     dump_config,
+    hash_matches,
     layer_lengths,
     load_config,
 )
@@ -36,8 +39,22 @@ EXPERIMENTS = (
 
 #: Keys that later phases of the spec add to default.yaml (Task 1.7 adds
 #: splits.boundary_buffer_min; Phase 6 adds personalize keys). Each phase adds its
-#: keys here when it lands, so the comparison with SPEC.md stays exact.
-SPEC_ADDITIONS: dict[str, dict] = {"splits": {"boundary_buffer_min": 10}}
+#: keys here when it lands, so the comparison with SPEC.md stays exact. The last three
+#: personalize keys are tunables that decision D63 adds for Phase 6 (all tunables live
+#: in default.yaml).
+SPEC_ADDITIONS: dict[str, dict] = {
+    "splits": {"boundary_buffer_min": 10},
+    "personalize": {
+        "calib_minutes": 60,
+        "adabn_minutes": 15,
+        "ft_after_seizures": [1, 2],
+        "ft_epochs": 20,
+        "ft_lr": 5.0e-4,
+        "ft_qat_epochs": 3,
+        "base_epoch_windows": 100000,
+        "fc_l2": 1.0e-2,
+    },
+}
 
 
 @pytest.fixture(scope="module")
@@ -123,6 +140,33 @@ def test_hash_is_stable_and_tracks_values(default_config_path: Path, default_cfg
     assert config_hash(load_config(default_config_path)) == config_hash(default_cfg)
     changed = load_config(default_config_path, ["seed=1235"])
     assert config_hash(changed) != config_hash(default_cfg)
+
+
+def test_earlier_phases_hashes_leave_out_later_keys(default_cfg: Config) -> None:
+    """D63: a result of Phases 1-5 recorded the hash of the config before Phase 6 added its
+    personalize keys; that hash is the config's without them."""
+    hashes = config_hashes(default_cfg)
+    assert hashes[0] == config_hash(default_cfg)
+    assert len(hashes) == len(LATER_KEYS) + 1 and len(set(hashes)) == len(hashes)
+    tree = config_to_dict(default_cfg)
+    (_, section, keys), *_ = LATER_KEYS
+    assert set(keys) <= set(tree[section])
+    before = {**tree, section: {k: v for k, v in tree[section].items() if k not in keys}}
+    text = json.dumps(before, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    assert hashes[1] == hashlib.sha256(text.encode("ascii")).hexdigest()
+    assert all(hash_matches(h, default_cfg) for h in hashes)
+    assert not hash_matches("0" * 64, default_cfg) and not hash_matches(None, default_cfg)
+
+
+def test_a_later_key_changes_only_the_current_hash(default_config_path: Path) -> None:
+    """Changing a Phase 6 key leaves the earlier phases' results valid; any other key
+    does not."""
+    base = load_config(default_config_path)
+    tuned = load_config(default_config_path, ["personalize.ft_lr=1.0e-3"])
+    assert config_hash(tuned) != config_hash(base)
+    assert config_hashes(tuned)[1] == config_hashes(base)[1]
+    other = load_config(default_config_path, ["personalize.adabn=false"])  # spec key
+    assert config_hashes(other)[1] != config_hashes(base)[1]
 
 
 def test_unknown_top_level_key_raises(tmp_path: Path, default_config_path: Path) -> None:
@@ -272,6 +316,20 @@ def test_experiment_plus_override(repo_root: Path) -> None:
         "splits.boundary_buffer_min=-1",
         "personalize.finetune_layers=[]",
         "personalize.finetune_layers=[conv9]",
+        "personalize.finetune_layers=[fc, fc]",
+        "personalize.calib_minutes=0",
+        "personalize.calib_minutes=60.01",  # not a whole number of 2 s windows
+        "personalize.adabn_minutes=90",  # longer than the calibration period
+        "personalize.adabn_minutes=0.03",  # 0.9 windows
+        "personalize.ft_after_seizures=[]",
+        "personalize.ft_after_seizures=[2, 1]",  # must increase
+        "personalize.ft_after_seizures=[0, 2]",  # below min_seizures_for_finetune
+        "personalize.ft_after_seizures=[1, 3]",  # labels.min_leading_seizures is 3
+        "personalize.ft_epochs=0",
+        "personalize.ft_lr=0",
+        "personalize.ft_qat_epochs=0",
+        "personalize.base_epoch_windows=0",
+        "personalize.fc_l2=0",
         "hw.window_samples=1024",
         "hw.max_channels=2",
         "model.layers.2.dilation=2",  # not variant v1 any more

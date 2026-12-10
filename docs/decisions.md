@@ -600,6 +600,126 @@ The target is at least 99% (Task 5.6). With exact arithmetic (D52), the rate sho
 - **FP32 checks.** QAT refuses an FP32 model whose `metrics.json` records another config hash, or whose saved variant, channel count, input shift, case or fold differ.
 - **Tests and disk.** `make test` runs `pytest --dist loadgroup`, so the Phase 5 end-to-end tests, which share one trained fixture, run on one worker. `tmp_path_retention_policy = "failed"` deletes a passing run's scratch datasets, about 2 GB with `-n auto`. Before this change, the three runs pytest keeps filled the Mac's disk on 2026-12-08. The user chose to keep the code, environment and git on the Mac, because the SU700 drive is exFAT and cannot hold their symlinks and permissions.
 
+## 2026-12-09
+
+### D62. Stages that cannot train (Phase 6, user decision)
+
+Some patients have no labelled interictal window in the blocks a stage may use; their early blocks hold preictal windows only. In the 8-channel data's block census:
+
+- block 0 holds no interictal window in six patients (chb01, chb03, chb06, chb14, chb17 and chb23);
+- blocks 0 and 1 together hold none in four (chb03, chb06, chb14 and chb23).
+
+The run's report lists the stages this actually affects.
+
+On 2026-12-09 the user chose to carry stages forward:
+
+- **Fine-tuning.** A fine-tuning stage whose blocks hold no labelled interictal (or no preictal) window keeps the previous stage's model and threshold, as a deployed system would. `ftB1` keeps `calibA`, and `ftB2` keeps `ftB1`. The kept profile is written again under the stage's own profile ID. Its `metrics.json` names the stage it kept (`carried_from`) and why, and the report marks every kept stage. The adaptation curve thus covers every included patient.
+- **Reference.** `ps` cannot train where its training blocks (0 to K−1) hold no interictal window, or its validation tail lacks a class. It is reported missing, as D28 does for folds. Its `metrics.json` records the reason, and no `profile.bin` is written.
+
+So a patient may have four profiles rather than the five the gate asks for. The report lists each missing `ps`.
+
+### D63. Phase 6's config keys and the config hash
+
+- **Spec keys.** `personalize` gains the five keys the spec names: `calib_minutes: 60`, `adabn_minutes: 15`, `ft_after_seizures: [1, 2]`, `ft_epochs: 20` and `ft_lr: 5.0e-4`.
+- **Keys the spec leaves open.** All tunables live in `default.yaml`, so three more are added:
+  - `ft_qat_epochs: 3` sets the length of the "short QAT pass" after fine-tuning. It runs at `train.lr_qat`. Phase 5 runs 15 QAT epochs for a whole model; a pass that trains only the classifier needs far fewer.
+  - `base_epoch_windows: 100000` sets the windows drawn per epoch of a cross-patient base model. Fifteen patients pool about 1.7 million training windows. Drawing all of them would make one epoch about ten minutes long, and early stopping would act on few, very long epochs. Phase 4's epochs drew between 10,000 and 320,000 windows.
+  - `fc_l2: 1.0e-2` is the L2 weight of the on-board FC refit (Task 6.5). It is small next to the class-weighted log-loss summed over hundreds of windows, and it keeps the weights finite when the classes separate.
+- **Validation.** The loader refuses:
+  - `adabn_minutes` above `calib_minutes`;
+  - periods that are not a whole number of evaluation windows, or have under one calibration window or two AdaBN windows;
+  - `ft_after_seizures` that do not increase strictly, or that start below `min_seizures_for_finetune`;
+  - a last seizure count that leaves no test block for a patient with only `labels.min_leading_seizures` seizures;
+  - a repeated layer in `finetune_layers`.
+- **Hash.** `config_hash` covers the whole config, so the new keys change every config's hash. Phases 1–5 never read them. Their results recorded the hash of the config without these keys. `config.LATER_KEYS` lists the keys each later phase added. `config_hashes(cfg)` gives the config's hash and, for each later phase, the hash without its keys. `hash_matches` accepts any of them. The checks that read earlier phases' results use it:
+  - `train-report`;
+  - `quant-report`;
+  - `vectors`;
+  - QAT's check of the FP32 models.
+
+  The hashes of the 8-channel, v0, v2 and `external_data` runs (INT8 and INT4) all match this way, so their reports and vectors still regenerate. Resuming still needs the same git commit, as before. Phase 6's own results record the full hash.
+
+### D64. The personalisation protocol (Phase 6)
+
+- **Test blocks.** K = max(`ft_after_seizures`) = 2. Every stage of a patient is scored on blocks K to N−1, the blocks after the 2nd leading seizure. Everything a stage learns from ends at least `splits.boundary_buffer_min` before block K starts; this is checked.
+- **`base`.** One FP32 model per subject fold (D22: chb01 and chb21 are held out together). Training:
+  - Every training patient's whole recording is used. Each patient keeps its own D26 validation tail, and the tails are pooled for early stopping.
+  - Each patient's windows are converted with its own input shift: Task 3.5's rule on the 99.9th percentile of |y16| over all its settled samples, as Phase 3 recorded.
+  - Otherwise Phase 4's recipe applies: class-balanced sampler over the pooled windows, augmentation, AdamW, early stopping.
+
+  The patient has no data in the base profile. Its profile therefore uses:
+  - the training patients' lower-median input shift;
+  - post-training activation scales from their first `calib_minutes`;
+  - a threshold chosen by Task 2.1's rule on their validation streams, scored by the golden model at that shift. The streams are laid end to end, with gaps longer than a refractory period plus the prediction horizon, so no alarm or onset reaches across.
+
+  `base_models/<fold>/profile.bin` (ID 0) is the template. Each patient's `base` is a copy with the patient's ID.
+- **`calibA`.** The first `calib_minutes` of settled evaluation-stream windows (1,800 windows), whatever their labels, because the stage is unlabelled. Steps:
+  1. The input shift comes from Task 3.5's rule on the samples those windows cover.
+  2. AdaBN runs on the first `adabn_minutes` (450 windows; D65).
+  3. The model is re-folded and quantised after training (D65).
+  4. The threshold comes from Task 6.2 (D66).
+- **`ftB1`, `ftB2`.** Each starts from the `calibA` FP32 model, with `calibA`'s input shift and calibration windows. It trains on the labelled windows of blocks 0 to k−1, less those near block K (D67).
+  - Early stopping uses block k−1's labelled windows when they hold both classes, otherwise all k blocks.
+  - The threshold follows Task 2.1's rule on block k−1's stream, or on all k blocks' when block k−1 holds under an hour of interictal time. Onsets before block K may excuse an alarm.
+- **`ps`.** Phase 4 and Phase 5 on a fold with blocks 0 to K−1 for training and block K as its test block. It has the D26 validation tail, and its input shift comes from Task 3.5's rule on its training windows. QAT calibrates on percentiles and keeps the best QAT epoch (D53, D54). The threshold follows Task 2.1 (validation stream, else training interictal).
+- **Scores.** Every threshold and every result comes from the golden integer model running the stage's profile. Phase 2's harness scores each test block, and the blocks are pooled per patient with Snyder's test and, when configured, surrogates.
+- **IDs and seeds.**
+  - A stage's profile ID is patient × 1000 + 100 + the stage's index: `base` 100 to `ps` 104, above Phase 5's fold IDs.
+  - Seeds come from `SeedSequence([seed, 6, crc32(name), crc32(stage)])`, where the name is the fold or patient. Each QAT pass uses the stage name plus `/qat`.
+  - Results do not depend on the number of workers; a test checks this.
+
+### D65. AdaBN and post-training quantisation (Task 6.1)
+
+- **AdaBN.** Every BatchNorm layer's statistics are reset. The AdaBN windows then pass once, as one batch, in training mode with no gradient, and with the momentum set to a cumulative average. Each running mean and variance becomes exactly that batch's statistics, with each layer seeing the layers before it normalised by theirs. The weights and the affine parameters stay as they are.
+- **PTQ.** Activation scales come from the largest value M of each ReLU output over the calibration windows. Layers are taken in order, each with the layers before it already quantised. The scale is 2^ceil(log2(M/256)), the rule Phase 5 applies to its percentile statistic (D53). Weights keep Brevitas's per-tensor power-of-two scales from their largest magnitude.
+- **Return value.** `ptq_export` returns Phase 5's `Export`. Its `.profile` is the `Profile` the spec names, and it also carries the scales: the pipeline needs the score scale to check Brevitas against the golden model.
+
+### D66. A threshold from unlabelled calibration data (Task 6.2)
+
+Every alarm on the calibration stream counts as false, since the stage knows no seizures. The period is "too short to observe the target" when `target × hours` allows fewer than one alarm.
+
+- **Long enough.** Task 2.1's candidates (every 0.5th percentile of the smoothed scores) are tried from the lowest up. The first whose alarms, with the refractory period, number at most `target × hours` is kept.
+- **Too short.** The threshold is the quantile 1 − target × hop / 3600 of the smoothed scores: on average `target` windows per hour lie above it. This is logged.
+
+With the defaults (60 minutes at 0.15 alarms per hour, 0.15 alarms allowed) the quantile always applies. It is the 0.99992 quantile, close to the largest smoothed score of the hour.
+
+### D67. Fine-tuning (Task 6.3)
+
+- **FP32 pass.** Only the `finetune_layers` parameters train: `fc` is the classifier; `conv3` is conv3 and its BatchNorm affine; `conv3_affine` is that affine alone. BatchNorm layers stay in eval mode, so AdaBN's statistics do not move. Phase 4's `fit` runs `ft_epochs` epochs at `ft_lr`, with the class-balanced sampler, augmentation and early stopping (`train.early_stop_patience`), and keeps the best epoch.
+- **QAT pass.** The model is folded and quantised after training on `calibA`'s calibration windows. Then only the folded parameters that hold the fine-tuned ones train: `fc` or conv3. This runs for `ft_qat_epochs` epochs at `train.lr_qat`, with the activation scales fixed. As in Phase 5 (D54), the best QAT epoch is kept, so every fine-tuned profile is a QAT model. The AUC right after quantisation is recorded.
+- **Effect with `[fc]`.** The convolutions, their scales and shifts stay `calibA`'s exactly; only the FC section of the profile changes. A test checks this.
+
+### D68. The on-board FC refit (Task 6.5, stretch goal G7)
+
+- **Model.** `board/personalize_fc.py` uses NumPy and the standard library only. It fits the logit w · x + b, with x = g · S_g, minimising the balanced class-weighted log-loss plus (`fc_l2`/2)·|w|². The bias is not penalised.
+- **Solver.** Newton's method with a backtracking line search, then two full Newton steps. These reach machine precision, which a line search cannot see through rounding.
+- **FC layer.** The score is z1 − z0 (N6), so the FC layer is W = [−w/2, +w/2] with biases [−b/2, +b/2].
+  - Weights are taken at S_W = 2^−f, with f the largest integer keeping max|W|/S_W ≤ 127.
+  - Biases are taken at S_W · S_g as int32.
+  - Rounding is half to even, as Phase 5's export rounds.
+- **S_g.** It is conv3's activation scale. Each stage's `metrics.json` records it (`export.scales_log2.g`), and the board needs it alongside the blob.
+- **Patching.** The patcher replaces only the 16 FC weight words and 2 bias words before the CRC, recomputes the CRC and hands the blob to the loader it is given.
+- **Tests.** They compare the fit with scikit-learn's Newton–Cholesky solver; its L-BFGS solver stops near 1e-4. They also compare the integers with an independent quantisation of that reference, and check that only the FC bytes and the CRC change.
+
+### D69. Phase 6 implementation notes
+
+- **Outputs.** Under `<results>/personalize/`:
+  - `base_models/<fold>/{model.pt, profile.bin, metrics.json}`;
+  - `<case>/<stage>/{profile.bin, metrics.json}` (Task 6.4);
+  - `results.json` for the run.
+
+  As for every result, only the JSON files are committed.
+- **Scores not kept.** No `scores.npz` is kept, because the Mac's disk is tight. The test-block scores are recomputed from the profiles when needed, and a test checks that this reproduces the saved events.
+- **Resuming.** A job resumes when its `metrics.json` records the same config hash and git commit, and its profile still has the recorded SHA-256. A base model also needs its `model.pt`.
+- **Scheduling.** `seizure personalize --jobs N` (`make personalize JOBS=N`) runs the base models and the references first. Each patient's base, A and B stages are queued as soon as that patient's base model is done. Every job is single-threaded and deterministic, as in Phases 4 and 5.
+- **Report.** `seizure personalize` writes `reports/phase6_personalization.md` (`--report` changes the path) and `reports/figures/phase6_personalization_curve.png`. The report is written only after every profile unpacks, validates and matches its recorded SHA-256.
+- **Supporting changes.**
+  - `splits.tail_fold` builds folds from any training blocks, with or without a test block, and keeps the D26 tail. `make_folds` now uses it.
+  - `RowWindows` and `PooledWindows` serve any rows of a case, or several cases at once, to Phase 4's `fit`.
+  - `fit` takes `epoch_windows` and trains only parameters that require gradients.
+  - `metrics.evaluate_test` scores a test block at a given threshold.
+  - `qcnn.calibrate_max_abs` sets the post-training scales.
+
 ## Open questions
 
 I found these while transcribing the spec. CLAUDE.md says not to change contracts silently, so nothing here has been changed. Each one is to be raised when its phase starts.

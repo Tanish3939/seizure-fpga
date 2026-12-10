@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 
 from seizure.config import load_config
-from seizure.data.labels import PREICTAL, LabelParams, preictal_span, seizure_labels
+from seizure.data.labels import INTERICTAL, PREICTAL, LabelParams, preictal_span, seizure_labels
 from seizure.data.splits import (
     MIN_BLOCKS,
     Block,
@@ -38,6 +38,8 @@ from seizure.data.splits import (
     make_folds,
     rows_from_ranges,
     save_folds,
+    select_windows,
+    tail_fold,
     training_stream_rows,
 )
 from seizure.data.timeline import Seizure
@@ -870,3 +872,69 @@ def test_chb01_and_chb21_are_never_split(rng, cfg) -> None:
             if held_out & pair:
                 assert pair <= held_out  # held out together ...
                 assert not pair & train  # ... so neither trains a model tested on the other
+
+
+# ------------------------------------------------------------------ Phase 6 folds
+
+
+def _tail(train, stream, blocks, cfg, *, train_blocks, test, buffer_s=0.0) -> Fold:
+    return tail_fold(
+        "p6",
+        "personal",
+        train,
+        stream,
+        blocks,
+        train_blocks=train_blocks,
+        test=test,
+        buffer_s=buffer_s,
+        val_fraction=cfg.splits.val_tail_fraction,
+        window_samples=round(cfg.data.window_s * LOW_FS),
+    )
+
+
+def test_a_tail_fold_with_every_block_and_no_test_block(five_seizures, cfg) -> None:
+    """A cross-patient base model trains on all of a case: the D26 tail validates, nothing
+    is buffered or tested."""
+    _, blocks, train, stream = five_seizures
+    fold = _tail(train, stream, blocks, cfg, train_blocks=range(5), test=None, buffer_s=600.0)
+    assert fold == _tail(train, stream, blocks, cfg, train_blocks=range(5), test=None)  # no buffer
+    assert (fold.test_block, fold.test_stream_rows) == (-1, ())
+    assert fold.train_blocks == (0, 1, 2, 3, 4)
+    used = np.union1d(rows_from_ranges(fold.train_rows), rows_from_ranges(fold.val_rows))
+    pool = np.flatnonzero(select_windows(train, range(5), None, 0.0) & (train["label"] >= 0))
+    assert np.isin(used, pool).all()
+    assert pool.size - used.size <= 2  # validation windows that overlap training ones
+    n_val = min(math.ceil(cfg.splits.val_tail_fraction * 5), 4)
+    assert fold.val_seizures == (4, 3, 2, 1, 0)[:n_val][::-1]
+    va = train[rows_from_ranges(fold.val_rows)]
+    tr = train[rows_from_ranges(fold.train_rows)]
+    late = va["t_start"][va["label"] == INTERICTAL].min()
+    assert tr["t_start"][tr["label"] == INTERICTAL].max() < late
+
+
+def test_the_reference_fold_trains_before_the_test_period(five_seizures, cfg) -> None:
+    """``ps`` trains on blocks 0-1 and tests on block 2: every window it uses ends before
+    the buffer ahead of block 2, and block 2 cannot also train."""
+    _, blocks, train, stream = five_seizures
+    buffer_s = cfg.splits.boundary_buffer_min * 60.0
+    fold = _tail(train, stream, blocks, cfg, train_blocks=range(2), test=2, buffer_s=buffer_s)
+    edge = blocks[2].start_s - buffer_s
+    for table, ranges in (
+        (train, fold.train_rows),
+        (train, fold.val_rows),
+        (stream, fold.val_stream_rows),
+    ):
+        windows = table[rows_from_ranges(ranges)]
+        assert windows.size and np.all(windows["t_end"] <= edge)
+        assert set(np.unique(windows["block_id"]).tolist()) <= {0, 1}
+    test_rows = rows_from_ranges(fold.test_stream_rows)
+    np.testing.assert_array_equal(
+        test_rows, np.flatnonzero((stream["block_id"] == 2) & stream["settled"])
+    )
+    with pytest.raises(SplitError, match="cannot both train and test"):
+        _tail(train, stream, blocks, cfg, train_blocks=range(3), test=2)
+    # The fold draws on the selection the fine-tuning stages use.
+    mask = select_windows(train, range(2), blocks[2], buffer_s) & (train["label"] >= 0)
+    used = np.union1d(rows_from_ranges(fold.train_rows), rows_from_ranges(fold.val_rows))
+    assert np.isin(used, np.flatnonzero(mask)).all()
+    assert np.count_nonzero(mask) - used.size <= 2

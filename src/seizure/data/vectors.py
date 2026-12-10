@@ -37,7 +37,7 @@ from typing import Any
 
 import numpy as np
 
-from seizure.config import Config, config_hash
+from seizure.config import Config, hash_matches
 from seizure.data.build import provenance
 from seizure.data.filter_report import synthetic_eeg
 from seizure.data.labels import PREICTAL
@@ -105,7 +105,7 @@ def representative_folds(cfg: Config) -> list[tuple[str, str, str]]:
         results = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise VectorsError(f"no FP32 results at {path} ({exc}); run `make train` first") from exc
-    if results.get("config_sha256") != config_hash(cfg):
+    if not hash_matches(results.get("config_sha256"), cfg):
         raise VectorsError(f"{path} was written with another config")
     run = Run("", "", cfg, path, results)
     try:

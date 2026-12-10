@@ -77,6 +77,14 @@ personalize:
   adabn: true
   finetune_layers: [fc]           # alternatives: [fc, conv3_affine], [conv3, fc]
   min_seizures_for_finetune: 1
+  calib_minutes: 60               # stage A: the first hour of settled recording, unlabelled
+  adabn_minutes: 15               # AdaBN re-estimates BatchNorm statistics on its first 15 min
+  ft_after_seizures: [1, 2]       # stages B1, B2: labelled blocks up to the 1st, 2nd leading seizure
+  ft_epochs: 20
+  ft_lr: 5.0e-4
+  ft_qat_epochs: 3                # the short QAT pass after fine-tuning, at train.lr_qat (D63)
+  base_epoch_windows: 100000      # windows drawn per epoch of a cross-patient base model (D63)
+  fc_l2: 1.0e-2                   # L2 weight of the on-board FC refit (G7, board/personalize_fc.py)
 hw:
   board: pynq-z2
   part: xc7z020clg400-1

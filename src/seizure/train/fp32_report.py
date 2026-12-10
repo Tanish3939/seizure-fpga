@@ -27,7 +27,7 @@ from typing import Any
 
 import numpy as np
 
-from seizure.config import Config, config_hash, load_config
+from seizure.config import Config, hash_matches, load_config
 from seizure.eval.report import (
     NOT_A_DEVICE,
     SCHEME_TITLES,
@@ -112,7 +112,7 @@ def load_run(config_path: str | Path, overrides: Sequence[str] = ()) -> Run:
             f"no training results at {path} ({exc}); run `seizure train --config "
             f"{config_path}` (make train CONFIG={config_path}) first"
         ) from exc
-    if results.get("config_sha256") != config_hash(cfg):
+    if not hash_matches(results.get("config_sha256"), cfg):
         raise ReportError(f"{path} was written with another config than {config_path}")
     label = run_label(results["run"]["variant"], results["run"]["n_channels"])
     return Run(label, str(config_path), cfg, path, results)
