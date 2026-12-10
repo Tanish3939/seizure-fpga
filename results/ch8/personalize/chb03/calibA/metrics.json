@@ -1,0 +1,202 @@
+{
+ "config_sha256": "ebb8e0042683c36438b3cfb5d03d4e5ecb0cdf3cf85f9924bcbb1a6967733439",
+ "git_commit": "0be18c561045",
+ "seed": 1234,
+ "generated_utc": "2026-12-10T07:38:32+00:00",
+ "note": "Research demonstrator, not a medical device.",
+ "case": "chb03",
+ "stage": "calibA",
+ "missing": null,
+ "input_shift": {
+  "value": 4,
+  "source": "calibration samples",
+  "p999": 1052.0
+ },
+ "calibration": {
+  "windows": 1800,
+  "adabn_windows": 450,
+  "start_s": 30.0,
+  "end_s": 3663.0
+ },
+ "export": {
+  "input_shift": 4,
+  "shifts": [
+   7,
+   6,
+   7
+  ],
+  "scales_log2": {
+   "in1": 0,
+   "w1": -9,
+   "out1": -2,
+   "in2": -2,
+   "w2": -8,
+   "out2": -4,
+   "in3": -4,
+   "w3": -6,
+   "out3": -3,
+   "g": -3,
+   "w_fc": -7
+  },
+  "score_scale_log2": -10,
+  "weights_at_limit": [
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "agreement": {
+  "windows": 1800,
+  "equal_scores": 1800
+ },
+ "threshold": {
+  "value": 1540.317083333333,
+  "source": "calibration (quantile)",
+  "threshold": 1540.317083333333,
+  "method": "quantile",
+  "hours": 1.0,
+  "allowed_alarms": 0.15,
+  "alarms": 1,
+  "quantile": 0.9999166666666667,
+  "n_candidates": 0
+ },
+ "profile": {
+  "path": "results/ch8/personalize/chb03/calibA/profile.bin",
+  "profile_id": 3101,
+  "input_shift": 4,
+  "shifts": [
+   7,
+   6,
+   7
+  ],
+  "default_alert_thresh": 1540,
+  "words": 2267,
+  "sha256": "7e89dc554a37344ec1382fbcf2eb0454bb8e09579eed60cf52df5768c35879e2"
+ },
+ "evaluations": [
+  {
+   "case": "chb03",
+   "fold": "block_02",
+   "scheme": "calibA",
+   "test_block": 2,
+   "threshold": 1540.317083333333,
+   "threshold_source": "calibration (quantile)",
+   "threshold_interictal_h": 1.0,
+   "threshold_false_alarms": 1,
+   "val_interictal_h": 1.0,
+   "n_seizures": 1,
+   "n_predicted": 0,
+   "false_alarms": 16,
+   "interictal_h": 21.259444444444444,
+   "fpr_per_h": 0.7526066846107612,
+   "test_h": 25.95388888888889,
+   "tiw": 0.32649784874884946,
+   "alarm_times": [
+    10850.0,
+    13080.0,
+    56342.0,
+    58143.0,
+    60395.0,
+    68158.0,
+    70129.0,
+    71967.0,
+    83745.0,
+    88042.0,
+    93701.0,
+    97947.0,
+    99747.0,
+    101958.0,
+    103866.0,
+    106788.0,
+    109331.0,
+    113996.0
+   ]
+  },
+  {
+   "case": "chb03",
+   "fold": "block_03",
+   "scheme": "calibA",
+   "test_block": 3,
+   "threshold": 1540.317083333333,
+   "threshold_source": "calibration (quantile)",
+   "threshold_interictal_h": 1.0,
+   "threshold_false_alarms": 1,
+   "val_interictal_h": 1.0,
+   "n_seizures": 1,
+   "n_predicted": 0,
+   "false_alarms": 0,
+   "interictal_h": 3.926111111111111,
+   "fpr_per_h": 0.0,
+   "test_h": 5.05,
+   "tiw": 0.1814081408140814,
+   "alarm_times": [
+    217699.0,
+    220245.0
+   ]
+  },
+  {
+   "case": "chb03",
+   "fold": "block_04",
+   "scheme": "calibA",
+   "test_block": 4,
+   "threshold": 1540.317083333333,
+   "threshold_source": "calibration (quantile)",
+   "threshold_interictal_h": 1.0,
+   "threshold_false_alarms": 1,
+   "val_interictal_h": 1.0,
+   "n_seizures": 1,
+   "n_predicted": 1,
+   "false_alarms": 0,
+   "interictal_h": 0.0,
+   "fpr_per_h": null,
+   "test_h": 0.8588888888888889,
+   "tiw": 0.46765847347994827,
+   "alarm_times": [
+    223428.0
+   ]
+  },
+  {
+   "case": "chb03",
+   "fold": "block_05",
+   "scheme": "calibA",
+   "test_block": 5,
+   "threshold": 1540.317083333333,
+   "threshold_source": "calibration (quantile)",
+   "threshold_interictal_h": 1.0,
+   "threshold_false_alarms": 1,
+   "val_interictal_h": 1.0,
+   "n_seizures": 1,
+   "n_predicted": 0,
+   "false_alarms": 2,
+   "interictal_h": 1.9833333333333334,
+   "fpr_per_h": 1.0084033613445378,
+   "test_h": 2.975,
+   "tiw": 0.46227824463118583,
+   "alarm_times": [
+    230701.0,
+    287544.0,
+    290540.0
+   ]
+  }
+ ],
+ "patient": {
+  "case": "chb03",
+  "scheme": "calibA",
+  "n_folds": 4,
+  "n_seizures": 4,
+  "n_predicted": 1,
+  "sensitivity": 0.25,
+  "false_alarms": 18,
+  "interictal_h": 27.16888888888889,
+  "fpr_per_h": 0.6625224930476035,
+  "test_h": 34.83777777777778,
+  "tiw": 0.32054123875741536,
+  "chance_sensitivity": 0.2768072036505178,
+  "ioc": -0.026807203650517808,
+  "p_value": 0.7264628194952312,
+  "significant": false,
+  "window_auc": 0.33932729766304337,
+  "surrogate_p": null
+ }
+}

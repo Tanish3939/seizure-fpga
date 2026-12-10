@@ -161,11 +161,11 @@ Runs on the chosen run's config, `configs/experiments/external_ch8.yaml`, as Pha
 - [x] 6.4 `cli personalize` writes `results/personalize/<case>/<stage>/{profile.bin, metrics.json}`
 - [x] 6.5 Stretch (G7): `board/personalize_fc.py` fits a 2-class logistic regression (NumPy, L2, class weights) on `g` feature vectors from the FPGA's FEATURES mode plus labels; quantises with S_W = 2^-f, the largest f keeping max|W| ÷ S_W ≤ 127, and the bias at scale S_W · S_g; patches only the FC section of the current blob, recomputes the CRC and loads it; host tests check the integer FC weights against a host reimplementation on fixed features
 - [x] Tests: AdaBN statistics changes, threshold selection, the FC patcher (only FC bytes and the CRC differ)
-- [ ] Deliverable `reports/phase6_personalization.md`: a per-patient table for base, calibA, ftB1, ftB2 and ps (sensitivity, FPR/h, TiW, IoC, p) and a figure of median IoC across patients by stage (the personalisation curve)
+- [x] Deliverable `reports/phase6_personalization.md`: a per-patient table for base, calibA, ftB1, ftB2 and ps (sensitivity, FPR/h, TiW, IoC, p) and a figure of median IoC across patients by stage (the personalisation curve)
 
 Gate checks:
 
-- [ ] `make personalize`: five profiles per included patient (less the `ps` profiles D62 reports missing), each passing `blob.validate`, all results from the golden model
-- [ ] `reports/phase6_personalization.md` exists
-- [ ] `make test` passes
+- [x] `make personalize`: five profiles per included patient (less the `ps` profiles D62 reports missing), each passing `blob.validate`, all results from the golden model
+- [x] `reports/phase6_personalization.md` exists
+- [x] `make test` passes
 - [ ] HUMAN: the user reads the personalisation curve, the main result, and decides whether anything needs re-running before the hardware phases

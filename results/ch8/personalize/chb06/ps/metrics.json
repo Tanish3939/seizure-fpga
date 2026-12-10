@@ -1,0 +1,18 @@
+{
+ "config_sha256": "ebb8e0042683c36438b3cfb5d03d4e5ecb0cdf3cf85f9924bcbb1a6967733439",
+ "git_commit": "0be18c561045",
+ "seed": 1234,
+ "generated_utc": "2026-12-10T06:31:39+00:00",
+ "note": "Research demonstrator, not a medical device.",
+ "case": "chb06",
+ "stage": "ps",
+ "missing": "no training interictal or validation interictal windows in blocks 0-1",
+ "train_windows": {
+  "preictal": 1393,
+  "interictal": 0
+ },
+ "val_windows": {
+  "preictal": 1499,
+  "interictal": 0
+ }
+}

@@ -1,0 +1,120 @@
+{
+ "config_sha256": "ebb8e0042683c36438b3cfb5d03d4e5ecb0cdf3cf85f9924bcbb1a6967733439",
+ "git_commit": "0be18c561045",
+ "seed": 1234,
+ "generated_utc": "2026-12-10T07:16:12+00:00",
+ "note": "Research demonstrator, not a medical device.",
+ "case": "chb02",
+ "stage": "calibA",
+ "missing": null,
+ "input_shift": {
+  "value": 4,
+  "source": "calibration samples",
+  "p999": 1110.0
+ },
+ "calibration": {
+  "windows": 1800,
+  "adabn_windows": 450,
+  "start_s": 30.0,
+  "end_s": 7270.0
+ },
+ "export": {
+  "input_shift": 4,
+  "shifts": [
+   7,
+   8,
+   6
+  ],
+  "scales_log2": {
+   "in1": 0,
+   "w1": -10,
+   "out1": -3,
+   "in2": -3,
+   "w2": -8,
+   "out2": -3,
+   "in3": -3,
+   "w3": -7,
+   "out3": -4,
+   "g": -4,
+   "w_fc": -8
+  },
+  "score_scale_log2": -12,
+  "weights_at_limit": [
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "agreement": {
+  "windows": 1800,
+  "equal_scores": 1800
+ },
+ "threshold": {
+  "value": 11477.004369444441,
+  "source": "calibration (quantile)",
+  "threshold": 11477.004369444441,
+  "method": "quantile",
+  "hours": 1.0,
+  "allowed_alarms": 0.15,
+  "alarms": 1,
+  "quantile": 0.9999166666666667,
+  "n_candidates": 0
+ },
+ "profile": {
+  "path": "results/ch8/personalize/chb02/calibA/profile.bin",
+  "profile_id": 2101,
+  "input_shift": 4,
+  "shifts": [
+   7,
+   8,
+   6
+  ],
+  "default_alert_thresh": 11477,
+  "words": 2267,
+  "sha256": "764a6f16f8933c2af76468cbc39108ad4b79d03eb87dd2321a45a55aa376d887"
+ },
+ "evaluations": [
+  {
+   "case": "chb02",
+   "fold": "block_02",
+   "scheme": "calibA",
+   "test_block": 2,
+   "threshold": 11477.004369444441,
+   "threshold_source": "calibration (quantile)",
+   "threshold_interictal_h": 1.0,
+   "threshold_false_alarms": 1,
+   "val_interictal_h": 1.0,
+   "n_seizures": 1,
+   "n_predicted": 0,
+   "false_alarms": 1,
+   "interictal_h": 12.891666666666667,
+   "fpr_per_h": 0.0775694893341952,
+   "test_h": 17.467222222222222,
+   "tiw": 0.05725008746541141,
+   "alarm_times": [
+    80498.0,
+    138888.0
+   ]
+  }
+ ],
+ "patient": {
+  "case": "chb02",
+  "scheme": "calibA",
+  "n_folds": 1,
+  "n_seizures": 1,
+  "n_predicted": 0,
+  "sensitivity": 0.0,
+  "false_alarms": 1,
+  "interictal_h": 12.891666666666667,
+  "fpr_per_h": 0.0775694893341952,
+  "test_h": 17.467222222222222,
+  "tiw": 0.0572500874654114,
+  "chance_sensitivity": 0.04798705273694137,
+  "ioc": -0.04798705273694137,
+  "p_value": 1.0,
+  "significant": false,
+  "window_auc": 0.7047031609192922,
+  "surrogate_p": null
+ }
+}

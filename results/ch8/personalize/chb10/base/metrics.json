@@ -1,0 +1,159 @@
+{
+ "config_sha256": "ebb8e0042683c36438b3cfb5d03d4e5ecb0cdf3cf85f9924bcbb1a6967733439",
+ "git_commit": "0be18c561045",
+ "seed": 1234,
+ "generated_utc": "2026-12-10T07:56:43+00:00",
+ "note": "Research demonstrator, not a medical device.",
+ "case": "chb10",
+ "stage": "base",
+ "missing": null,
+ "base_model": "xp_chb10",
+ "input_shift": {
+  "value": 3,
+  "source": "training patients' median"
+ },
+ "threshold": {
+  "value": 8839.075666666664,
+  "source": "training patients' validation streams",
+  "interictal_h": 113.09944444444444,
+  "false_alarms": 16,
+  "per_case_interictal_h": {
+   "chb01": 3.563888888888889,
+   "chb02": 6.454444444444444,
+   "chb03": 6.791666666666667,
+   "chb04": 32.88944444444444,
+   "chb05": 3.581111111111111,
+   "chb06": 6.181666666666667,
+   "chb07": 12.798333333333334,
+   "chb09": 12.117222222222223,
+   "chb13": 3.7444444444444445,
+   "chb14": 1.1694444444444445,
+   "chb17": 3.1755555555555555,
+   "chb18": 6.555,
+   "chb20": 4.723333333333334,
+   "chb21": 5.808333333333334,
+   "chb23": 3.5455555555555556
+  }
+ },
+ "profile": {
+  "path": "results/ch8/personalize/chb10/base/profile.bin",
+  "profile_id": 10100,
+  "input_shift": 3,
+  "shifts": [
+   8,
+   6,
+   5
+  ],
+  "default_alert_thresh": 8839,
+  "words": 2267,
+  "sha256": "91a2e6c6d9144c64bc11581cddea960cb0a780e464a2a85e2dc331ade33ae6fc"
+ },
+ "evaluations": [
+  {
+   "case": "chb10",
+   "fold": "block_02",
+   "scheme": "base",
+   "test_block": 2,
+   "threshold": 8839.075666666664,
+   "threshold_source": "training patients' validation streams",
+   "threshold_interictal_h": 113.09944444444444,
+   "threshold_false_alarms": 16,
+   "val_interictal_h": 113.09944444444444,
+   "n_seizures": 1,
+   "n_predicted": 1,
+   "false_alarms": 0,
+   "interictal_h": 0.0,
+   "fpr_per_h": null,
+   "test_h": 3.7416666666666667,
+   "tiw": 0.133630289532294,
+   "alarm_times": [
+    189723.0
+   ]
+  },
+  {
+   "case": "chb10",
+   "fold": "block_03",
+   "scheme": "base",
+   "test_block": 3,
+   "threshold": 8839.075666666664,
+   "threshold_source": "training patients' validation streams",
+   "threshold_interictal_h": 113.09944444444444,
+   "threshold_false_alarms": 16,
+   "val_interictal_h": 113.09944444444444,
+   "n_seizures": 1,
+   "n_predicted": 0,
+   "false_alarms": 0,
+   "interictal_h": 0.0,
+   "fpr_per_h": null,
+   "test_h": 2.198888888888889,
+   "tiw": 0.0,
+   "alarm_times": []
+  },
+  {
+   "case": "chb10",
+   "fold": "block_04",
+   "scheme": "base",
+   "test_block": 4,
+   "threshold": 8839.075666666664,
+   "threshold_source": "training patients' validation streams",
+   "threshold_interictal_h": 113.09944444444444,
+   "threshold_false_alarms": 16,
+   "val_interictal_h": 113.09944444444444,
+   "n_seizures": 1,
+   "n_predicted": 1,
+   "false_alarms": 0,
+   "interictal_h": 0.0,
+   "fpr_per_h": null,
+   "test_h": 2.0388888888888888,
+   "tiw": 0.4547683923705722,
+   "alarm_times": [
+    219621.0,
+    222359.0
+   ]
+  },
+  {
+   "case": "chb10",
+   "fold": "block_05",
+   "scheme": "base",
+   "test_block": 5,
+   "threshold": 8839.075666666664,
+   "threshold_source": "training patients' validation streams",
+   "threshold_interictal_h": 113.09944444444444,
+   "threshold_false_alarms": 16,
+   "val_interictal_h": 113.09944444444444,
+   "n_seizures": 1,
+   "n_predicted": 1,
+   "false_alarms": 0,
+   "interictal_h": 0.0,
+   "fpr_per_h": null,
+   "test_h": 3.9833333333333334,
+   "tiw": 0.5330543933054394,
+   "alarm_times": [
+    247254.0,
+    249190.0,
+    251510.0,
+    253978.0,
+    599386.0
+   ]
+  }
+ ],
+ "patient": {
+  "case": "chb10",
+  "scheme": "base",
+  "n_folds": 4,
+  "n_seizures": 4,
+  "n_predicted": 3,
+  "sensitivity": 0.75,
+  "false_alarms": 0,
+  "interictal_h": 0.0,
+  "fpr_per_h": null,
+  "test_h": 11.962777777777777,
+  "tiw": 0.2968002600659453,
+  "chance_sensitivity": 0.2555558115440876,
+  "ioc": 0.4944441884559124,
+  "p_value": 0.05396443833028188,
+  "significant": false,
+  "window_auc": null,
+  "surrogate_p": null
+ }
+}
