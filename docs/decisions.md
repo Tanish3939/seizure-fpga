@@ -720,6 +720,20 @@ With the defaults (60 minutes at 0.15 alarms per hour, 0.15 alarms allowed) the 
   - `metrics.evaluate_test` scores a test block at a given threshold.
   - `qcnn.calibrate_max_abs` sets the post-training scales.
 
+## 2026-12-10
+
+### D70. Personalisation curve accepted (HUMAN)
+
+On 2026-12-10 the user read the personalisation curve in `reports/phase6_personalization.md` and accepted it as it stands. Nothing is re-run before the hardware phases. The run (`make personalize` at `0be18c5`; results, report and curve in `0c6eb68`) wrote 76 profiles for 16 patients, and the curve is flat:
+
+- median IoC by stage is −0.018 (`base`), −0.020 (`calibA`), +0.000 (`ftB1`), −0.018 (`ftB2`) and +0.000 (`ps`);
+- 1 of the 76 patient-stage results is above chance (chb21 `calibA`, p = 0.048). Phase 2's random-score check called under 1% of random trials above chance, so one such result in 76 is no evidence of skill;
+- `ps`, trained on every block before the test blocks, is at chance for all 12 patients that have one.
+
+These numbers suggest that the limit is the model and the few seizures each patient has, not how the model adapts, since even `ps` is at chance. A variant of the fine-tuning stages, such as `finetune_layers: [conv3, fc]`, is therefore not expected to lift the curve. Any re-run would start from scratch, base models included, because a job resumes only on the same config hash and git commit (D69); this run took 4 h 36 min.
+
+The profiles stay as committed. Phase 10's final report presents every stage and the curve, and Phase 11's demo swaps between a patient's profiles at runtime.
+
 ## Open questions
 
 I found these while transcribing the spec. CLAUDE.md says not to change contracts silently, so nothing here has been changed. Each one is to be raised when its phase starts.
