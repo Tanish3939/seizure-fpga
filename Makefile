@@ -57,9 +57,25 @@ NEED_SETS  = @for d in $(1); do test -f "$$d/meta.json" || { echo "make $@: no v
 $$d: copy vectors/ from the machine that ran make vectors (only vectors/sample is in git)" >&2; \
 exit 2; }; done
 
+# Phase 8: the block design, the bitstream and their gate. Vivado runs on Linux x86-64 only
+# (decisions D1, O1), in hw/build/ so that its logs land there. The scripts take the root and
+# VIVADO_BOARD_REPO, a folder holding the PYNQ-Z2 board files, from the environment (D82).
+# Vivado's reports and the overlay land in hw/build/out/; the overlay is copied to hw/build/,
+# where make deploy takes it, only once the gate passes (D83).
+VIVADO            ?= vivado
+VIVADO_BOARD_REPO ?=
+VIVADO_TCL_PARAMS := hw/build/vivado_params.tcl
+OVERLAY           := hw/build/seizure_accel.bit hw/build/seizure_accel.hwh
+VIVADO_RUN  = mkdir -p hw/build && cd hw/build && VIVADO_ROOT="$(CURDIR)" \
+              VIVADO_BOARD_REPO="$(if $(VIVADO_BOARD_REPO),$(abspath $(VIVADO_BOARD_REPO)))" \
+              $(VIVADO) -mode batch -nojournal -log $(1).log -source "$(CURDIR)/hw/vivado/$(1).tcl"
+NEED_VIVADO = @command -v $(VIVADO) >/dev/null 2>&1 || { echo "make $@: needs Vivado 2022.2 or \
+2023.1 ($(VIVADO) on PATH), which runs on Linux x86-64 only (decisions D1, O1); \
+docs/vivado_cloud_session.md runs it on a rented machine." >&2; exit 2; }
+
 .PHONY: help setup test lint data baseline filter-golden train train-report quant vectors \
         personalize \
-        hls-params hls-host hls-csim hls-cosim ip hls-ip bitstream deploy report FORCE
+        hls-params hls-host hls-csim hls-cosim ip hls-ip bitstream impl-check deploy report FORCE
 
 help: ## List targets and the phase that builds each one
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -104,7 +120,8 @@ personalize: ## [Phase 6] Build base and per-patient profiles, write the persona
 hls-params: $(HLS_PARAMS) ## [Phase 7] Regenerate hw/hls/include/accel_params.h from the config
 
 $(HLS_PARAMS): FORCE
-	@$(RUN) python hw/scripts/gen_params.py $(CFG_ARGS) --out $@ --tcl $(HLS_TCL_PARAMS)
+	@$(RUN) python hw/scripts/gen_params.py $(CFG_ARGS) --out $@ --tcl $(HLS_TCL_PARAMS) \
+		--vivado-tcl $(VIVADO_TCL_PARAMS)
 
 hls-host: $(HOST_TB) ## [Phase 7] Host C check without Vitis: the IP's C code on every local vector set
 	./$(HOST_TB) $(HOST_SETS)
@@ -148,8 +165,18 @@ ip: $(HLS_PARAMS) ## [Phase 7] Export the seizure_accel IP to hw/build/ip/ (Viti
 
 hls-ip: ip ## [Phase 7] Same as ip (Part C of the spec calls it hls-ip)
 
-bitstream: ## [Phase 8] Vivado block design, implementation, .bit and .hwh
-	$(call NOT_YET,8)
+bitstream: $(HLS_PARAMS) ## [Phase 8] Block design, implementation, gate, then .bit and .hwh (Vivado)
+	$(NEED_VIVADO)
+	@test -f hw/build/ip/component.xml || { echo "make $@: no exported IP in hw/build/ip/: \
+run make ip (Phase 7) first" >&2; exit 2; }
+	rm -rf hw/build/out $(OVERLAY)
+	$(call VIVADO_RUN,build_bd)
+	$(call VIVADO_RUN,build_bitstream)
+	@$(MAKE) --no-print-directory impl-check
+
+impl-check: ## [Phase 8] Gate on hw/build/out/, then copy the overlay to hw/build/ if it passes
+	$(RUN) python hw/scripts/check_impl.py $(CFG_ARGS)
+	cp hw/build/out/seizure_accel.bit hw/build/out/seizure_accel.hwh hw/build/
 
 deploy: ## [Phase 9] Copy board/, the overlay and profiles to the board (BOARD=<ip>)
 	$(call NOT_YET,9)

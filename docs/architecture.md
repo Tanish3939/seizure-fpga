@@ -8,4 +8,4 @@ See SPEC.md, "System architecture", "Numeric contract" and "Hardware interface c
 
 ## Register map
 
-Not generated yet (Phase 8). The driver reads offsets from `ip.register_map` (H1), never from hard-coded values.
+Not generated yet. Phase 8's gate writes this section from the build it checked, once it passes (`make bitstream`, in the cloud session of decisions D81). The driver reads offsets from `ip.register_map` (H1), never from hard-coded values.

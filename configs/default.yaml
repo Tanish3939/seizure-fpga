@@ -92,6 +92,7 @@ hw:
   mac_parallel: 16                # output channels computed in parallel
   max_channels: 8
   window_samples: 512
+  impl_strategy: Vivado Implementation Defaults  # Phase 8; Performance_Explore if timing fails
 board:
   host: pynq                      # hostname or IP address
   user: xilinx

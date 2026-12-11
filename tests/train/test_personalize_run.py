@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from seizure.cli import main
-from seizure.config import Config, load_config
+from seizure.config import Config, config_hashes, load_config
 from seizure.data.splits import select_windows
 from seizure.eval.metrics import pool_patient
 from seizure.golden.blob import unpack
@@ -257,6 +257,27 @@ def test_the_report_refuses_a_changed_profile(personalized, p_cfg, tmp_path) -> 
             run_personalize_report(p_cfg, tmp_path / "report.md")
     finally:
         path.write_bytes(blob)
+
+
+@pytest.mark.parametrize("loads", [True, False])
+def test_the_report_reads_results_recorded_before_phase_8(
+    personalized, p_cfg, tmp_path, loads: bool
+) -> None:
+    """Phase 6 ran before Phase 8 added hw.impl_strategy, so its results recorded the hash
+    of the config without that key (D63). The report accepts that hash, and no other."""
+    path = run_dir(p_cfg) / "results.json"
+    text = path.read_text()
+    saved = json.loads(text)
+    saved["config_sha256"] = config_hashes(p_cfg)[1] if loads else "0" * 64
+    try:
+        path.write_text(json.dumps(saved))
+        if loads:
+            run_personalize_report(p_cfg, tmp_path / "report.md")
+        else:
+            with pytest.raises(PersonalizeError, match="another config"):
+                run_personalize_report(p_cfg, tmp_path / "report.md")
+    finally:
+        path.write_text(text)
 
 
 def test_the_command(personalized, filtered, fast_overrides, tmp_path, capsys) -> None:

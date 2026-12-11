@@ -187,13 +187,35 @@ Vivado and Vitis HLS do not run on this Mac (D1), so the gate needs a Linux x86-
 - [x] 7.8 Testbench `tb/tb_seizure_accel.cpp`: a vector-set directory as `argv[1]`; four passes, each after a filter reset: `INFER` (scores), `DEBUG_TAP` (`x8`), `DEBUG_LAYERS` (every layer) and `FILTER_ONLY` (`y16`); negative tests (one flipped byte gives error 6 and leaves the previous profile active; `INFER` before any load gives error 7); a swap test (profile A, 10 windows, profile B, 10 windows); returns 0 only if every comparison is exact, and prints the first mismatch with window, layer, index, expected and actual. Done: exact on all ten local sets with `make hls-host` (D72, D79).
 - [x] 7.9 `run_hls.tcl`: project `hw/build/hls`, part `xc7z020clg400-1`, 10 ns clock with 12.5% uncertainty; `csim_design -argv`, `csynth_design`, `cosim_design -rtl verilog -argv` and `export_design -format ip_catalog`, with an environment variable selecting the steps; `hw/scripts/check_hls_report.py` parses `csynth.xml` and fails on budget violations. Done: dry-run with stand-in Vitis commands; the first real run is the gate (D78).
 
-Status on 2026-12-10: every Phase 7 file is written, and everything this Mac can run passes: `make hls-host` (all ten local vector sets exact, 1,744,032 checks), the parameter and report-check tests, and `make test` (994 passed). There was no Linux machine with Vitis HLS (O1, D71), so the gate runs on a rented Google Cloud machine (D80; steps in `docs/phase7_cloud_gate.md`). The checks below stay open until it has run.
+Status on 2026-12-10: every Phase 7 file is written, and everything this Mac can run passes: `make hls-host` (all ten local vector sets exact, 1,744,032 checks), the parameter and report-check tests, and `make test` (994 passed). There was no Linux machine with Vitis HLS (O1, D71), so the gate runs on a rented Google Cloud machine (D80). By the user's decision it runs once, at the end, in one session with Phase 8's build (D81; steps in `docs/vivado_cloud_session.md`). The checks below stay open until it has run.
 
 Gate checks:
 
-- [ ] HUMAN: a Linux x86-64 machine with Vivado and Vitis HLS 2022.2 or 2023.1 (O1; versions in D0). A rented Google Cloud machine (D80); the steps are in `docs/phase7_cloud_gate.md`
+- [ ] HUMAN: a Linux x86-64 machine with Vivado and Vitis HLS 2022.2 or 2023.1 (O1; versions in D0). A rented Google Cloud machine (D80), in one session with Phase 8 (D81); the steps are in `docs/vivado_cloud_session.md`
 - [ ] `make hls-csim`: exact on `vectors/sample` and three full sets
 - [ ] `make hls-cosim`: exact on `vectors/sample` and one full set
 - [ ] `check_hls_report.py` passes the budget
 - [ ] `make hls-ip`: the IP exports to `hw/build/ip/`
+- [ ] `make test` passes
+
+## Phase 8: Vivado system integration
+
+Gate: `make bitstream` runs end to end from a clean checkout plus the exported IP; `check_impl.py` passes (no negative setup, hold or pulse-width slack, no unconstrained endpoints, FCLK_CLK0 at `hw.clock_mhz`, LUT ≤ 60%, BRAM ≤ 60%, DSP ≤ 50%, the address map, and the register offsets against H1); `seizure_accel.bit` and `seizure_accel.hwh` exist in `hw/build/` with matching basenames.
+
+Phase 8 started on 2026-12-10, before Phase 7's gate has run, by the user's decision: both run in one cloud session at the end (D81). Its gate counts only once Phase 7's has passed.
+
+- [x] 8.1 Block design script `hw/vivado/build_bd.tcl`, run with `vivado -mode batch -source`: project `hw/build/vivado`, part `xc7z020clg400-1`; `board_part` only if the PYNQ-Z2 board files are installed, else the Zynq preset `hw/vivado/pynq_z2_ps7_preset.tcl`, logging which path was used; IP repository `hw/build/ip/`; `processing_system7_0` (FCLK_CLK0 100 MHz, M_AXI_GP0, S_AXI_HP0 64-bit, IRQ_F2P), `axi_dma_0` (simple mode, MM2S and S2MM, 32-bit streams, 26-bit length, 16-beat bursts), `seizure_accel_0`, `cycle_counter_0` from `hw/rtl/` wired to `timestamp`, interconnect or SmartConnect for control and data, `xlconcat` into IRQ_F2P, `proc_sys_reset` on FCLK_CLK0; streams MM2S → `s_in` and `s_out` → S2MM; `assign_bd_address`, validate, HDL wrapper; cell names exactly `axi_dma_0` and `seizure_accel_0`. Done: the DMA length register is H7's 23 bits (O8); the board files come from AMD's board store, and their source goes to `build_info.txt`; clock and reset nets, interrupt order and the counter's interface in D82.
+- [x] 8.2 Implementation `hw/vivado/build_bitstream.tcl`: default strategies, 4 jobs; `.bit` and the handoff with the same basename; `utilization.rpt`, `timing_summary.rpt` and `power.rpt` in `hw/build/out/reports/`. Done: H7's names `seizure_accel.bit` and `.hwh` (O8, D82); the strategy is the config's `hw.impl_strategy`; make copies the overlay to `hw/build/` only once the gate passes (D83).
+- [x] 8.3 Gate `hw/scripts/check_impl.py`: fails on WNS < 0, WHS < 0, any unconstrained endpoint, or LUT > 60%, BRAM > 60%, DSP > 50%; writes `reports/phase8_impl.md` with utilisation, slack, an Fmax estimate and Vivado's vectorless power estimate, labelled as an estimate. Done: also pulse-width slack, a timed-endpoint count and FCLK_CLK0's frequency; tested on synthetic Vivado 2023.1 reports, so the first real ones may need the parser adjusted (D83).
+- [x] 8.4 Address map check: `seizure_accel_0` and `axi_dma_0` have base addresses in the `.hwh`, and the offsets in `xseizure_accel_hw.h` match the register table. Done: "the H2 table" read as H1's; the header's offsets must equal the `.hwh`'s register map and give every H1 argument at H1's width; a passing build's register map goes into `docs/architecture.md` (D83).
+
+Status on 2026-12-10: every Phase 8 file is written and tested on the Mac without Vivado. The scripts run under `tclsh` with stand-ins for Vivado's commands (`tests/hw/test_vivado_tcl.py`), and the gate runs on synthetic reports (`tests/hw/test_check_impl.py`); `make test`: 1,071 passed in 162 s, and `make lint` is clean. The gate checks below wait for the cloud session (D81).
+
+Gate checks:
+
+- [ ] HUMAN: the cloud session, with the PYNQ-Z2 board files from AMD's board store (D80–D82); the steps are in `docs/vivado_cloud_session.md`
+- [ ] Phase 7's gate passes first
+- [ ] `make bitstream` runs end to end from a clean checkout plus the exported IP
+- [ ] `check_impl.py` passes and writes `reports/phase8_impl.md`
+- [ ] `hw/build/seizure_accel.bit` and `seizure_accel.hwh` exist with matching basenames
 - [ ] `make test` passes

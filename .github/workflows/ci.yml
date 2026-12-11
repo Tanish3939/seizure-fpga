@@ -1,5 +1,6 @@
 # Phase 0 CI: install the locked environment and run the host tests.
-# Tests marked `board` or `vivado` are excluded by `make test`.
+# Tests marked `board` or `vivado` are excluded by `make test`. The tests of the Vivado
+# scripts need only tclsh, with stand-ins for Vivado's commands (decisions D83).
 name: ci
 
 on:
@@ -16,5 +17,7 @@ jobs:
         run: pipx install uv==0.13.13
       - name: Install the locked environment
         run: uv sync --locked
+      - name: Install Tcl (the tests run the Vivado scripts under tclsh, D83)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tcl
       - name: Host tests
         run: make test

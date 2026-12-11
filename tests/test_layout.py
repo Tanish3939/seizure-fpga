@@ -122,6 +122,8 @@ def test_file_exists(repo_root: Path, path: str) -> None:
         ("results/fp32/v1/chb01/fold_0/metrics.json", False),
         ("results/board_bench.csv", False),
         ("hw/build/out/seizure_accel.bit", True),
+        ("hw/build/seizure_accel.bit", True),
+        ("hw/build/vivado/seizure_accel.xpr", True),
         ("hw/build/ip/component.xml", True),
         ("src/seizure/config.py", False),
         ("reports/phase2_baseline.md", False),

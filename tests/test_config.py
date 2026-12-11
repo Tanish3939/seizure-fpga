@@ -40,8 +40,9 @@ EXPERIMENTS = (
 #: Keys that later phases of the spec add to default.yaml (Task 1.7 adds
 #: splits.boundary_buffer_min; Phase 6 adds personalize keys). Each phase adds its
 #: keys here when it lands, so the comparison with SPEC.md stays exact. The last three
-#: personalize keys are tunables that decision D63 adds for Phase 6 (all tunables live
-#: in default.yaml).
+#: personalize keys are tunables that decision D63 adds for Phase 6, and
+#: hw.impl_strategy one that D82 adds for Phase 8's timing contingency (all tunables
+#: live in default.yaml).
 SPEC_ADDITIONS: dict[str, dict] = {
     "splits": {"boundary_buffer_min": 10},
     "personalize": {
@@ -54,6 +55,7 @@ SPEC_ADDITIONS: dict[str, dict] = {
         "base_epoch_windows": 100000,
         "fc_l2": 1.0e-2,
     },
+    "hw": {"impl_strategy": "Vivado Implementation Defaults"},  # Phase 8 (D82)
 }
 
 
@@ -143,30 +145,47 @@ def test_hash_is_stable_and_tracks_values(default_config_path: Path, default_cfg
 
 
 def test_earlier_phases_hashes_leave_out_later_keys(default_cfg: Config) -> None:
-    """D63: a result of Phases 1-5 recorded the hash of the config before Phase 6 added its
-    personalize keys; that hash is the config's without them."""
+    """D63: a result of an earlier phase recorded the hash of the config before later
+    phases added their keys (Phase 6's personalize keys, Phase 8's hw.impl_strategy). The
+    i-th hash after the first leaves out the keys of the last i phases in LATER_KEYS."""
     hashes = config_hashes(default_cfg)
     assert hashes[0] == config_hash(default_cfg)
     assert len(hashes) == len(LATER_KEYS) + 1 and len(set(hashes)) == len(hashes)
     tree = config_to_dict(default_cfg)
-    (_, section, keys), *_ = LATER_KEYS
-    assert set(keys) <= set(tree[section])
-    before = {**tree, section: {k: v for k, v in tree[section].items() if k not in keys}}
-    text = json.dumps(before, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
-    assert hashes[1] == hashlib.sha256(text.encode("ascii")).hexdigest()
+    for i, (_, section, keys) in enumerate(reversed(LATER_KEYS), start=1):
+        assert set(keys) <= set(tree[section])
+        tree = {**tree, section: {k: v for k, v in tree[section].items() if k not in keys}}
+        text = json.dumps(tree, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+        assert hashes[i] == hashlib.sha256(text.encode("ascii")).hexdigest()
     assert all(hash_matches(h, default_cfg) for h in hashes)
     assert not hash_matches("0" * 64, default_cfg) and not hash_matches(None, default_cfg)
 
 
-def test_a_later_key_changes_only_the_current_hash(default_config_path: Path) -> None:
-    """Changing a Phase 6 key leaves the earlier phases' results valid; any other key
-    does not."""
+def test_later_phases_are_listed_oldest_first() -> None:
+    phases = [phase for phase, _, _ in LATER_KEYS]
+    assert phases == sorted(set(phases)) and phases[:2] == [6, 8]
+
+
+@pytest.mark.parametrize(
+    ("later_key", "spec_key", "kept"),
+    [
+        # A Phase 6 key leaves the hash that Phases 1-5 recorded (the last one) unchanged.
+        ("personalize.ft_lr=1.0e-3", "personalize.adabn=false", -1),
+        # A Phase 8 key also leaves the hash that Phases 6 and 7 recorded unchanged.
+        ("hw.impl_strategy=Performance_Explore", "hw.clock_mhz=80", 1),
+    ],
+)
+def test_a_later_key_changes_only_the_current_hash(
+    default_config_path: Path, later_key: str, spec_key: str, kept: int
+) -> None:
+    """Changing a later phase's key leaves the earlier phases' results valid; changing any
+    other key does not."""
     base = load_config(default_config_path)
-    tuned = load_config(default_config_path, ["personalize.ft_lr=1.0e-3"])
+    tuned = load_config(default_config_path, [later_key])
     assert config_hash(tuned) != config_hash(base)
-    assert config_hashes(tuned)[1] == config_hashes(base)[1]
-    other = load_config(default_config_path, ["personalize.adabn=false"])  # spec key
-    assert config_hashes(other)[1] != config_hashes(base)[1]
+    assert config_hashes(tuned)[kept] == config_hashes(base)[kept]
+    other = load_config(default_config_path, [spec_key])
+    assert config_hashes(other)[kept] != config_hashes(base)[kept]
 
 
 def test_unknown_top_level_key_raises(tmp_path: Path, default_config_path: Path) -> None:

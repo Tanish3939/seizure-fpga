@@ -824,10 +824,94 @@ On 2026-12-10 the user asked whether the hardware phases could be skipped. Skipp
 
 - **Machine.** Google Cloud `e2-standard-8` (8 vCPUs, 32 GB) with Ubuntu 22.04 x86-64 and a 200 GB disk. Google's free trial gives new accounts $300 of credit for 90 days and bills nothing unless the account is upgraded by hand. Its in-browser SSH uploads and downloads files.
 - **Tools.** Vivado ML Standard and Vitis HLS 2023.1, the newest version in D0's range, with Zynq-7000 devices only. AMD's 2023.1 documents list Ubuntu 22.04. Version 2022.2 is used instead if the board's PYNQ image documents it. D0 stays open until the user names the image; the gate log records the tool versions.
-- **Code.** A git bundle of `main` and the three patient vector sets travel as one upload, `hw/build/phase7_upload.tar.gz` (git-ignored). The cloud machine therefore needs no GitHub login, and the commit under test is fixed. A fix travels the same way.
+- **Code.** A git bundle of `main` and the three patient vector sets travel as one upload, `hw/build/phase7_upload.tar.gz` (git-ignored; `vivado_upload.tar.gz` since D81). The cloud machine therefore needs no GitHub login, and the commit under test is fixed. A fix travels the same way.
 - **Ubuntu fixes,** from AMD's and users' notes: `libtinfo5` and `libncurses5`, and `LIBRARY_PATH=/usr/lib/x86_64-linux-gnu` so that C simulation links. uv is 0.13.13, as in CI.
-- **Run.** `make -k hls-csim hls-cosim hls-ip`, so one run collects every report even if an early step fails. The steps are in `docs/phase7_cloud_gate.md`.
+- **Run.** `make -k hls-csim hls-cosim hls-ip`, so one run collects every report even if an early step fails. The steps are in `docs/vivado_cloud_session.md` (`docs/phase7_cloud_gate.md` until D81).
 - **Results** come back as one archive: the gate log with make's exit status, the commit and `git status`, the C simulation, synthesis and co-simulation reports, and the exported IP.
+
+### D81. One Vivado session at the end (user decision)
+
+On 2026-12-10, after reading how the cloud machine is set up (D80), the user chose to rent it once, at the end, so that every Vivado and Vitis HLS step runs in one session. Until then, the later phases are written on the Mac and tested there as far as they can be without AMD's tools.
+
+- **Phase order.** Phase 8 therefore starts before Phase 7's gate has run. This departs from CLAUDE.md's rule that a phase starts only once the previous one's acceptance tests pass. It is the user's decision, and no Ground rule orders the phases. Phase 8's gate counts only once Phase 7's has passed.
+- **The session** runs `make -k hls-csim hls-cosim hls-ip bitstream`, so one run collects both phases' reports. Its steps are in `docs/vivado_cloud_session.md`, which replaces `docs/phase7_cloud_gate.md` (D80). It adds the PYNQ-Z2 board files (D82), the bitstream, and a results archive with Vivado's reports, logs and the overlay. The upload is now `hw/build/vivado_upload.tar.gz`.
+- **Risk.** Phase 8's scripts assume the IP's interface as Phase 7 wrote it: `s_in`, `s_out`, `s_axi_control`, `timestamp` and `interrupt`. If Phase 7's gate forces a change there, both phases are fixed and the session reruns on the stopped machine. Every script that drives AMD's tools has run only against stand-ins (D78, D83), so the first real run may need fixes. The results archive carries the logs needed to make them.
+- **O1** is settled: the machine is D80's, for Phases 7 and 8.
+
+### D82. The block design (O8, Task 8.1, user decision)
+
+On 2026-12-10 the user settled O8 by the hardware contract:
+
+- **Names.** The overlay is `seizure_accel.bit` and `seizure_accel.hwh` in `hw/build/` (H7 and the Definition of done), not Task 8.2's `seizure.bit`. The scripts are Phase 8's `hw/vivado/build_bd.tcl` and `build_bitstream.tcl`, not the layout's `bd_pynqz2.tcl` and `build.tcl`. Reports go to `hw/build/out/reports/` (Task 8.2).
+- **DMA length register:** 23 bits (H7), not Task 8.1's 26. A transfer can then be up to 8 MB less 1 byte, far above the largest the driver sends, a few tens of KB.
+
+The spec leaves these open:
+
+- **Zynq PS settings.**
+  - They come from the PYNQ-Z2 board files when Vivado finds them, in `VIVADO_BOARD_REPO` or in the store that Vivado's own board installer fills (`~/.Xilinx/Vivado/<version>/xhub/board_store`). The script picks the newest `*:pynq-z2:*` board part, which in AMD's board store is `tul.com.tw:pynq-z2:part0:1.0`. It sets the part before the block design, and the PS7 automation then applies the board's preset (DDR, MIO and clocks).
+  - Otherwise the script sources `hw/vivado/pynq_z2_ps7_preset.tcl`. That file is not in git; Part C's HUMAN step may provide one. With neither, the script stops.
+  - It writes which source it used to `build_info.txt`, and the Phase 8 report prints it. The session fetches the board files from AMD's board store on GitHub (branch 2023.1) and records the store's commit.
+- **On top of the preset:** FCLK_CLK0 = `hw.clock_mhz`, M_AXI_GP0, S_AXI_HP0 at 64 bits, and the fabric interrupt IRQ_F2P.
+- **Interconnects** (H7):
+  - an AXI Interconnect (1 slave, 2 masters) on GP0 for the two register ports;
+  - a SmartConnect (2 slaves, 1 master) from the DMA's MM2S and S2MM masters to HP0.
+- **One clock and one reset.**
+  - FCLK_CLK0 drives every block, so nothing crosses a clock domain.
+  - One `proc_sys_reset`, `rst_fclk0`. Its `interconnect_aresetn` goes to the AXI Interconnect's core, and `peripheral_aresetn` to everything else, the counter included, so the counter restarts with the rest of the PL.
+- **Interrupts.**
+  - `irq_concat` takes In0 from the DMA's MM2S, In1 from its S2MM, and In2 from `seizure_accel_0`: the DMA's two, then the accelerator's (H7).
+  - PYNQ's interrupt support needs an AXI interrupt controller, which H7 does not include. The Phase 9 driver is therefore to poll; Phase 9 confirms this.
+- **The counter** is a module reference to `hw/rtl/cycle_counter.v`. X_INTERFACE attributes on `clk` and `rst_n` mark them as a clock and its active-low reset; the logic is unchanged.
+- **IP versions.** Each IP is the newest of its kind in the catalog, so the script runs on 2022.2 and 2023.1 alike.
+- **Implementation strategy.**
+  - New config key `hw.impl_strategy`, default `Vivado Implementation Defaults`. Phase 8's second contingency is `Performance_Explore`, so trying it is a config change, and the report records it.
+  - `config.LATER_KEYS` lists the key for Phase 8 (D63), so results recorded before it existed, Phase 6's, still match their config hash. `personalize/report.py` now checks the hash that way; it compared one exact hash.
+  - `accel_params.h` was regenerated; only its config-hash line changed.
+  - `gen_params.py --vivado-tcl` writes the part, board, clock and strategy to `hw/build/vivado_params.tcl` for the scripts.
+
+### D83. Building and gating the bitstream (Tasks 8.2–8.4)
+
+- **Implementation.**
+  - `build_bitstream.tcl` opens the project, sets the strategy, resets synthesis, then runs it and implementation through `write_bitstream`, with 4 jobs.
+  - A run that ends short of 100% or without "Complete" stops the script with the path to the run's log.
+  - It writes `utilization.rpt`, `timing_summary.rpt` (10 paths) and `power.rpt`, and copies the bitstream and hand-off into `hw/build/out/` as `seizure_accel.bit` and `.hwh`.
+- **Staging.**
+  - `make bitstream` first deletes `hw/build/out/` and the overlay in `hw/build/`.
+  - It copies the overlay to `hw/build/`, where `make deploy` takes it, only after `check_impl.py` passes. A failed build therefore leaves no overlay to deploy.
+  - `make impl-check` reruns the gate alone.
+- **The gate** (`hw/scripts/check_impl.py`) fails on any of these:
+  - the worst setup, hold or pulse-width slack is below 0. Task 8.3 names the first two; a pulse-width violation fails timing too;
+  - no endpoint is timed, in which case WNS would read inf;
+  - `check_timing` counts any `no_clock`, `unconstrained_internal_endpoints`, `no_input_delay` or `no_output_delay` endpoint, which is how this reads Task 8.3's "unconstrained endpoints";
+  - the clock is off. Either `clk_fpga_0`'s period is not 1000 / `hw.clock_mhz` ns, or FCLK_CLK0 as the PS's dividers make it is not `hw.clock_mhz`; the gate reads that frequency from `build_info.txt`, else from the `.hwh`.
+    - Phases 9 and 10 turn cycles into time at `hw.clock_mhz`.
+    - The PS divides a PLL by two integers, so the 80 MHz contingency must use a frequency the dividers make exactly;
+  - LUT > 60%, BRAM > 60% (36 Kb tiles) or DSP > 50% (Task 8.3). These are the spec's acceptance numbers, so they live in the script, as in D74;
+  - `seizure_accel_0` or `axi_dma_0` lacks exactly one range on M_AXI_GP0 inside its window (0x4000_0000–0x7FFF_FFFF), or the two ranges overlap;
+  - the registers disagree. The IP's driver header (`hw/build/ip/drivers/*/src/xseizure_accel_hw.h`, else under `hw/build/hls/`) lacks an H1 argument or gives one a width other than H1's. Or the `.hwh`'s register map of `seizure_accel_0` gives an argument a different offset from the header's.
+    - Task 8.4's "the H2 table" is read as H1's register table, since H2 lists modes.
+    - Vitis HLS assigns the offsets, so they are checked against each other and against H1, never against fixed numbers.
+
+  Its exit status is 0 for a pass, 1 for a fail, and 2 when a file is missing or lacks a figure.
+- **The report**, `reports/phase8_impl.md`, is written pass or fail. It holds:
+  - every check;
+  - utilisation and slack;
+  - an Fmax estimate of 1000 / (period − WNS) MHz, labelled as an estimate, since a faster target places and routes differently;
+  - Vivado's vectorless power estimate, labelled as such, with the PL's dynamic power (dynamic less PS7) that Task 10.3 reports;
+  - the address map and the offsets.
+- **The register map.** When the gate passes, it also writes the build's address map and register offsets into the "Register map" section of `docs/architecture.md`, which the layout lists as generated. A failing build leaves the page alone.
+- **Testing without Vivado.**
+  - `tests/hw/test_vivado_tcl.py` runs both scripts under `tclsh` with `tests/hw/vivado_stub.tcl`. The stand-ins record each Vivado command and model each block's pins as its properties set them.
+    - The tests check the cells and their properties, that every pin is connected exactly once, the clock, reset, interrupt and stream nets, the order of the final steps, the refusals, and that a failed run leaves no overlay.
+    - They cannot check that Vivado accepts the properties, or that the design validates, meets timing or works. Only the session can.
+  - `tests/hw/test_check_impl.py` runs the gate on synthetic reports laid out as Vivado 2023.1 writes them. As with D78, the first real reports may need the parser adjusted. It also checks the gate's H1 table against SPEC.md and the IP's source.
+  - CI installs `tcl` for the first.
+- **Contingencies,** Phase 8's, in order:
+  1. pipelining in the HLS code;
+  2. `hw.impl_strategy=Performance_Explore`;
+  3. a lower `hw.clock_mhz`, logged.
+
+  Each is a code or config change, then `make bitstream` again.
 
 ## Open questions
 
@@ -835,10 +919,8 @@ I found these while transcribing the spec. CLAUDE.md says not to change contract
 
 | # | Phase | Question |
 |---|---|---|
-| O1 | 7–8 | Which Linux x86-64 machine runs Vivado and Vitis HLS? (HUMAN) None yet on 2026-12-10 (D71); then a rented Google Cloud machine for Phase 7's gate (D80). Phase 8's machine is decided after Phase 7. |
-| O8 | 8 | Names disagree. H7 and Definition of done say `seizure_accel.bit` / `.hwh` (DoD puts them in `hw/build/`), but Task 8.2 says `hw/build/out/seizure.bit`. The layout names `bd_pynqz2.tcl` and `build.tcl`, but Phase 8 names `build_bd.tcl` and `build_bitstream.tcl`. The DMA length register is 23-bit in H7 but 26-bit in Task 8.1. |
 | O9 | 9 | `board/` layout: the layout lists `driver.py`, `verify.py` and `benchmark.py`, but Phases 9–11 use `board/driver/seizure_accel.py`, `board/verify/{run_vectors,replay_stream}.py`, `board/benchmark/bench.py` and `board/demo/run_demo.py`. `_golden` lists `filter.py` (the module is `filter_fixed.py`) and also needs `fixed.py` and `alarms.py`. Register offsets come from `ip.register_map` in H1 but from generated constants in Task 9.2. The golden model's optional numba import clashes with R11 on the board. "Unpack output as H4" in Task 9.2 probably means H2. |
 | O10 | 9 | Does `make deploy` use rsync over SSH (Toolchain) or scp (Task 9.1)? |
 | O11 | 10 | The benchmark covers "1, 2, 4 and 8" channels, but H1 allows 2, 4, 6 and 8. The C baseline file is `cnn_int8.c` in the layout but `cnn_int.c` in Task 10.1. Task 10.4 says `channels.selected`, but the key is `data.channels`. |
 
-Settled on 2026-12-07: O2, the validation set (D14), and then O12, folds that lack a class, which replaced that rule (D26); O3, the Snyder example's tolerance (D27); O13, folds that cannot train (D28); O4, the filter's state bound (D37). Settled on 2026-12-08: O5, the parameter counts (D44); O6, the DEBUG_LAYERS element order (D51). Settled on 2026-12-10: O7, `hw/rtl/` in the layout (D73).
+Settled on 2026-12-07: O2, the validation set (D14), and then O12, folds that lack a class, which replaced that rule (D26); O3, the Snyder example's tolerance (D27); O13, folds that cannot train (D28); O4, the filter's state bound (D37). Settled on 2026-12-08: O5, the parameter counts (D44); O6, the DEBUG_LAYERS element order (D51). Settled on 2026-12-10: O7, `hw/rtl/` in the layout (D73); O1, the Vivado machine, a rented Google Cloud machine for Phases 7 and 8 in one session (D80, D81); O8, Phase 8's names and the DMA's length register (D82).

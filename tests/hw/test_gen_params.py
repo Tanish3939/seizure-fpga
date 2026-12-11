@@ -119,16 +119,24 @@ def test_main_writes_header_and_tcl_only_when_changed(
     gen, tmp_path: Path, default_config_path: Path
 ) -> None:
     header, tcl = tmp_path / "accel_params.h", tmp_path / "hls_params.tcl"
+    vivado = tmp_path / "vivado_params.tcl"
     args = ["--config", str(default_config_path), "--out", str(header), "--tcl", str(tcl)]
+    args += ["--vivado-tcl", str(vivado)]
     assert gen.main(args) == 0
     assert "#define PAR 16" in header.read_text("utf-8")
     assert tcl.read_text("utf-8").splitlines()[1:] == [
         "set HLS_PART xc7z020clg400-1",
         "set HLS_CLOCK_NS 10",
     ]
-    stamp = header.stat().st_mtime_ns
+    assert vivado.read_text("utf-8").splitlines()[1:] == [
+        "set VIVADO_PART xc7z020clg400-1",
+        "set VIVADO_BOARD pynq-z2",
+        "set VIVADO_FCLK_MHZ 100",
+        "set VIVADO_IMPL_STRATEGY {Vivado Implementation Defaults}",
+    ]
+    stamps = [path.stat().st_mtime_ns for path in (header, tcl, vivado)]
     assert gen.main(args) == 0
-    assert header.stat().st_mtime_ns == stamp
+    assert [path.stat().st_mtime_ns for path in (header, tcl, vivado)] == stamps
 
 
 @pytest.mark.parametrize(

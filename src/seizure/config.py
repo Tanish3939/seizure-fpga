@@ -296,6 +296,8 @@ class HwCfg(_Section):
     mac_parallel: PosInt
     max_channels: PosInt
     window_samples: PosInt
+    # Vivado's default, or the spec's second timing contingency (Phase 8, D82).
+    impl_strategy: Literal["Vivado Implementation Defaults", "Performance_Explore"]
 
 
 class BoardCfg(_Section):
@@ -450,6 +452,7 @@ LATER_KEYS: tuple[tuple[int, str, tuple[str, ...]], ...] = (
             "fc_l2",
         ),
     ),
+    (8, "hw", ("impl_strategy",)),
 )
 
 
