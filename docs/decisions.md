@@ -913,14 +913,108 @@ The spec leaves these open:
 
   Each is a code or config change, then `make bitstream` again.
 
+### D84. The board's layout and registers (O9, user decision)
+
+On 2026-12-10, at the start of Phase 9, the user settled O9's paths and register offsets:
+
+- **Paths** are the tasks': `board/driver/seizure_accel.py`, `board/verify/run_vectors.py` and `board/verify/replay_stream.py`; Phases 10 and 11 add `board/benchmark/` and `board/demo/`. The layout's `driver.py`, `verify.py` and `benchmark.py` are not made. `tests/test_layout.py` lists the two new packages.
+- **Register offsets** come from PYNQ's register map of `seizure_accel_0` at run time, by name (H1), not from constants generated from the HLS header (Task 9.2). Vitis HLS assigns the offsets, and the Phase 8 gate checks the header against the `.hwh`, so the two agree; reading the map leaves nothing to regenerate. Names are matched without regard to case, and a missing argument stops the driver.
+- **"Unpack output as H4"** in Task 9.2 is read as H2, the table of output words.
+
+The rest of O9, the copies of the golden model, is D87.
+
+### D85. Deploying (O10, Task 9.1, user decision)
+
+On 2026-12-10 the user chose rsync over SSH, with scp where the board lacks rsync.
+
+- **The steps.** `make deploy BOARD=<ip>` refreshes `board/_golden/` (`make board-golden`, D87). Then `seizure deploy-manifest` writes `hw/build/deploy/manifest.tsv` and `deploy_info.json`, and `hw/scripts/deploy.sh push` copies what they list to `<board.user>@<BOARD>:<board.deploy_dir>` (`xilinx`, `/home/xilinx/seizure`). Without `BOARD`, the address is `board.host`.
+- **What goes:**
+  - `board/`;
+  - the overlay's `.bit`, `.hwh` and `.json` into `overlay/` (H7's names, D82; the `.json` is D86's);
+  - each vector set into `vectors/`, and each exported stream into `streams/` (D88). By default all of them; `VECTOR_SETS=` and `STREAMS=` choose;
+  - profiles named with `PROFILES=` into `profiles/`. Each vector set and stream carries its own;
+  - `deploy_info.json`: the commit, config hash and seed (R12), the target, and the SHA-256 of what was sent. Every results file on the board quotes it.
+- **Copying.** rsync runs when both ends have it: `-a`, and `--delete` for folders, so a folder on the board is replaced and stale files go; `__pycache__`, `.DS_Store` and `*.pyc` stay behind. Otherwise `scp -rp`, which cannot delete. The run says which it used. Remote folders are made first with `mkdir -p`.
+- **Logins.** ssh runs with `BatchMode=yes` and a 10 s connect timeout. It never asks for a password, and none is stored. Without a key login it stops before copying and prints the `ssh-copy-id` command (HUMAN). Addresses and remote paths are checked against `[A-Za-z0-9._/-]`, since they end up in remote shell commands. `-n` prints the commands instead of running them.
+- **Pulling.** `deploy.sh pull` copies the board's `results/board/` into `<results>/board/` for `board-compare` (D88).
+
+### D86. The driver (Task 9.2)
+
+- **The overlay's parameters.** The IP has no `ARCH_ID` register. So `make bitstream` writes `seizure_accel.json` beside the `.bit`, with `gen_params.py --overlay-json` and the config that wrote the HLS header. It holds the header's values (`ARCH_ID`, `HW_VERSION`, `MAX_CH`, `WIN`, `BLOB_MAX_WORDS`, the layer table) and the config hash. `make impl-check` copies it to `hw/build/` with the overlay, and the session's results archive carries it. The driver refuses (`OverlayMismatch`) if the file is missing, if its `HW_VERSION` or `WIN` differs from the golden model's, if the channel count exceeds `MAX_CH`, if `ARCH_ID`'s layer table differs from `golden/arch.py`'s, or if the blob would not fit.
+- **The hardware's version.** The IP writes `status`, `profile_id` and `hw_version` at the end of every call, so before any call they read 0. The constructor therefore makes one call in mode 7, which must fail with error 8 and read nothing (D77); `hw_version` must then be 0x00010000. An IP that accepts mode 7 is refused too.
+- **Buffers.** One input and one output buffer, uint32, allocated once for the largest transfer at the driver's channel count: a window or the largest blob in, `DEBUG_LAYERS` or `FILTER_ONLY` out. `close()`, or leaving a `with` block, frees them.
+- **A call.**
+  1. Write the scalars.
+  2. Flush the output buffer and start the receive channel.
+  3. Flush the input buffer and start the send channel.
+  4. Set `ap_start`.
+  5. PYNQ's `wait()` has no timeout, so the driver polls each channel's idle and error bits against one deadline, 50 ms after `ap_start` by default. It calls `wait()` only once the channel is idle.
+  6. Poll `ap_done`, which clears on read, against the same deadline.
+  7. Invalidate the output buffer and read `status`.
+
+  The driver polls because H7 has no interrupt controller (D82).
+- **Errors.**
+  - A timeout raises `AccelTimeout` with the accelerator's registers and the DMA's status registers.
+  - A failed status raises `ProfileError` in mode 0, else `AccelError`, with the H6 code.
+  - A DMA error bit, or a word count other than H2's, raises `AccelError`.
+- **The API** is Task 9.2's, with keywords added:
+  - `reset=` and `bypass=` on the window calls, H1's flags;
+  - `alert_thresh=` on `load_profile`, by default the profile's own;
+  - `timeout_s=` on the constructor.
+
+  `reset_filter()` sets the reset flag on the next window call, and a failed call keeps it pending. `load_profile` refuses a blob whose channel count is not the driver's. `last` holds the last call's mode, flags, word count and time, and in the scoring modes its score and compute cycles.
+- **Packing** uses NumPy views: H3 by a transpose and `view("<u4")`; outputs in H2's word layout, as in the vector files.
+
+### D87. The golden model on the board (O9, R11)
+
+- **The copies.** `make board-golden`, which `make deploy` runs first, copies `golden/{arch,blob,cnn_int,filter_fixed,fixed,vectors}.py` and `eval/alarms.py` into `board/_golden/`. That is more than Task 9.2's three files:
+  - `filter.py` is `filter_fixed.py`;
+  - the golden modules import `arch` and `fixed` relatively;
+  - the board reads vector sets and scores streams with `vectors.py`;
+  - Task 9.4 asks for `alarms.py`.
+
+  `tests/board/test_golden_copies.py` checks every copy byte for byte, that the folder holds nothing else, and that the Makefile copies the same list.
+- **numba.** `filter_fixed.py` imported numba at module level whenever it was installed, and R11 allows only the standard library, NumPy and pynq. It now imports numba the first time its numba backend is asked for. The board always asks for NumPy: `run_windows` passes `backend` on, and `replay_stream.py` sets it.
+  - A test runs the driver, both scripts and the golden scores in a fresh interpreter, and checks that neither numba nor `seizure` was imported.
+  - The import rule allows `board.*` inside `board/`, and numba only in `board/_golden/filter_fixed.py`.
+
+### D88. Test streams and the host comparison (Tasks 9.4, 9.5)
+
+- **Which fold.** The board is compared with Phase 5's golden scores, which exist per fold, so a stream is one fold's test block. `seizure export-stream` (`make export-stream`) takes each included case's first fold with Phase 5 results; `--fold` picks another.
+- **What a stream holds.** Phase 3's filtered cache was made with the filter reset at each recording segment's start (Task 3.4), and a test block starts inside a segment. So for each segment the block touches, the stream holds every window from the segment's first window to the block's last in that segment, raw int16 from Phase 1's cache. `RESET_FILTER` is set on each segment's first window, so the board's filter state equals the cache's at every window.
+  - This needs back-to-back evaluation windows (`data.eval_hop_s` = `data.window_s`, as configured); the export refuses otherwise.
+  - The metadata marks the test windows, where smoothing restarts among them (as `evaluate_test` restarts it), their end times, and the fold's threshold, smoothing length and refractory period.
+- **Files.** `<stem>.npy` (int16, windows × channels × 512), `<stem>.json` and `<stem>.bin` (the fold's profile). The stem is `<case>_fold<i>`, and the folder `<processed>/streams/` by default: the samples are raw data (R14), so never under `results/`. The board writes `results/board/stream_<stem>.npz` and `.json`. Task 9.4 says `stream_<case>`; the fold is added, since a patient has several.
+- **On the board.** `replay_stream.py` checks the files' SHA-256 and loads the profile. It runs every window in `INFER`, then the same windows through `board/_golden` on the ARM, with the filter state carried across chunks. The two score series must be identical. On the test windows, the copied alarm logic then gives each series its alarm times.
+  - A run with `--limit` is marked partial and never passes.
+  - If the accelerator stops answering, the run records why and stops.
+  - **Time.** The ARM's golden filter loops over samples in Python: 15 ms a window on the Mac (Apple M-series), measured, and from that perhaps 0.3–0.5 s on the board's Cortex-A9, an estimate. A patient's stream of some 10,000 windows may then take one to two hours. This is why the acceptance's "first 3 patients" may be needed.
+- **On the host.** `seizure board-compare` (`make board-compare BOARD=<ip>`) pulls `results/board/`. It requires every vector set to be exact. For each stream it requires:
+  - that the board replayed the exported files, in full;
+  - board = ARM on every window;
+  - board = Phase 5's golden scores on every test window;
+  - that evaluating the fold again with the board's scores, Phase 5's threshold and Phase 5's code (`evaluate_test`), gives exactly Phase 5's alarm times and event metrics;
+  - that the alarm times the board computed itself are those too.
+
+  It writes `<results>/board/board_compare.json`, which names the patients with an exact stream and those still missing, for the acceptance's "one per included patient, or the first 3, logged".
+
+### D89. Phase 9 before the board is set up (user decision)
+
+On 2026-12-10 the user said the board is not set up yet. As with Vivado (D81), Phase 9 is written and tested on the Mac now, and its board steps run at the end, after the cloud session.
+
+- **The stand-in.** `tests/board/conftest.py` models three things:
+  - PYNQ v3.0.1's overlay, simple-mode DMA and buffers, as read from PYNQ's source;
+  - the accelerator, by the golden model, following H1–H6 and D77;
+  - one register map with Vitis HLS's names, which some tests shuffle or upper-case.
+- **The tests** cover every mode on the sample vectors, the probe and the overlay checks, timeouts, DMA errors and short answers, and the cache operations. They also cover the vector replay with its negative and swap tests, and the deploy script with stand-in ssh, rsync and scp. One test runs a whole stream on the synthetic dataset: export, replay, then `board-compare`, with a test block that spans two recording segments.
+- **What only the board can show:** the real register map's names, PYNQ's behaviour, DMA timing, and whether 50 ms is enough. As in D78 and D83, the first run on the board may need fixes.
+
 ## Open questions
 
 I found these while transcribing the spec. CLAUDE.md says not to change contracts silently, so nothing here has been changed. Each one is to be raised when its phase starts.
 
 | # | Phase | Question |
 |---|---|---|
-| O9 | 9 | `board/` layout: the layout lists `driver.py`, `verify.py` and `benchmark.py`, but Phases 9–11 use `board/driver/seizure_accel.py`, `board/verify/{run_vectors,replay_stream}.py`, `board/benchmark/bench.py` and `board/demo/run_demo.py`. `_golden` lists `filter.py` (the module is `filter_fixed.py`) and also needs `fixed.py` and `alarms.py`. Register offsets come from `ip.register_map` in H1 but from generated constants in Task 9.2. The golden model's optional numba import clashes with R11 on the board. "Unpack output as H4" in Task 9.2 probably means H2. |
-| O10 | 9 | Does `make deploy` use rsync over SSH (Toolchain) or scp (Task 9.1)? |
 | O11 | 10 | The benchmark covers "1, 2, 4 and 8" channels, but H1 allows 2, 4, 6 and 8. The C baseline file is `cnn_int8.c` in the layout but `cnn_int.c` in Task 10.1. Task 10.4 says `channels.selected`, but the key is `data.channels`. |
 
-Settled on 2026-12-07: O2, the validation set (D14), and then O12, folds that lack a class, which replaced that rule (D26); O3, the Snyder example's tolerance (D27); O13, folds that cannot train (D28); O4, the filter's state bound (D37). Settled on 2026-12-08: O5, the parameter counts (D44); O6, the DEBUG_LAYERS element order (D51). Settled on 2026-12-10: O7, `hw/rtl/` in the layout (D73); O1, the Vivado machine, a rented Google Cloud machine for Phases 7 and 8 in one session (D80, D81); O8, Phase 8's names and the DMA's length register (D82).
+Settled on 2026-12-07: O2, the validation set (D14), and then O12, folds that lack a class, which replaced that rule (D26); O3, the Snyder example's tolerance (D27); O13, folds that cannot train (D28); O4, the filter's state bound (D37). Settled on 2026-12-08: O5, the parameter counts (D44); O6, the DEBUG_LAYERS element order (D51). Settled on 2026-12-10: O7, `hw/rtl/` in the layout (D73); O1, the Vivado machine, a rented Google Cloud machine for Phases 7 and 8 in one session (D80, D81); O8, Phase 8's names and the DMA's length register (D82); O9, the board's layout, registers and golden copies (D84, D87); O10, deploying with rsync, else scp (D85).

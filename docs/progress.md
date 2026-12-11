@@ -219,3 +219,37 @@ Gate checks:
 - [ ] `check_impl.py` passes and writes `reports/phase8_impl.md`
 - [ ] `hw/build/seizure_accel.bit` and `seizure_accel.hwh` exist with matching basenames
 - [ ] `make test` passes
+
+## Phase 9: PYNQ driver and on-board verification
+
+Gate: every vector set matches exactly on the board; the negative and swap tests pass; at least one full test stream per included patient (or the first 3 patients if time is short; log which) matches the host golden scores exactly.
+
+Phase 9 started on 2026-12-10, before the gates of Phases 7 and 8 have run (D81). The board is not set up yet, so the code is written and tested on the Mac against a stand-in for PYNQ, and the board steps run at the end, after the cloud session (D89). Its gate counts only once Phase 8's has passed.
+
+- [x] 9.1 Deploy (`make deploy BOARD=<ip>`): `hw/scripts/deploy.sh` copies `seizure.bit`, `seizure.hwh`, `board/`, the chosen profiles and the chosen vector sets to `/home/xilinx/seizure/` over scp; the address from `BOARD`; SSH keys from Phase 0, no stored password. Done: rsync over SSH, else scp (O10, D85); the overlay is H7's `seizure_accel.*` (D82) with its `.json` (D86); exported streams go too (D88); `deploy_info.json` records what was sent.
+- [x] 9.2 Driver `board/driver/seizure_accel.py`: `SeizureAccel` with `load_profile`, `reset_filter`, `infer`, `features`, `debug_tap`, `debug_layers`, `filter_only` and `status`; buffers allocated once, flushed before and invalidated after each transfer; the call order and a 50 ms `ap_done` timeout raising `AccelTimeout` with a register dump; H3 packing with NumPy views; `hw_version` and `ARCH_ID` checked on construction. Done: offsets from `ip.register_map` by name (O9, D84); `ARCH_ID` from the overlay's `.json`, and `hw_version` from a probe call in mode 7; each DMA channel polled against the same deadline (D86).
+- [x] 9.3 Vector replay `board/verify/run_vectors.py <set_dir>...`: for each set, reset, load the profile, every window in `INFER`, `DEBUG_TAP`, `DEBUG_LAYERS` and `FILTER_ONLY` against the expected files; Phase 7's negative tests (corrupted blob → error 6 with the profile kept; infer before load → error 7) and the swap test; `results/board/verify_<set>.json` with exact counts and the first mismatch. Done: also `FEATURES` and a mixed-mode pass, in the testbench's order (D79); the derived swap, and a swap between consecutive sets; each file records the overlay, `deploy_info.json` and the commit.
+- [x] 9.4 Stream replay `board/verify/replay_stream.py`: an int16 test stream from `seizure export-stream`, window by window through the board and through `board/_golden` on the ARM; both series in `results/board/stream_<case>.npz`, identical; then the host's alarm logic (`eval/alarms.py` copied to `_golden`). Done: `seizure export-stream` writes one fold's test block, each touched segment from its start (D88); results are named `stream_<case>_fold<i>`; numba is never imported on the board (D87).
+- [x] 9.5 Host comparison `seizure board-compare`: pulls the board's results and checks alarm times and event metrics against the host golden results exactly. Done: also every vector set, board = ARM, and board = Phase 5's golden scores on every test window; writes `<results>/board/board_compare.json` with the patients covered (D88).
+
+Status on 2026-12-11: every Phase 9 file is written and tested on the Mac against the stand-in (D89); `make test`: 1,151 passed in 153 s, and `make lint` is clean. Nothing has run on a board.
+
+Gate checks:
+
+- [ ] HUMAN: set up the board, after the cloud session (steps below)
+- [ ] Phase 8's gate passes first
+- [ ] `make deploy BOARD=<ip>` copies everything with a key login
+- [ ] On the board, `run_vectors.py` on every vector set: all exact, with the negative and swap tests
+- [ ] On the board, `replay_stream.py` on one stream per included patient, or the first 3, logged
+- [ ] `make board-compare BOARD=<ip>` passes
+- [ ] `make test` passes
+
+The board steps, at the end (HUMAN where marked). The commands on the board follow PYNQ v3's documentation; confirm them on the image.
+
+1. HUMAN: flash the PYNQ-Z2 image (v3.x) from the PYNQ website to a micro-SD card of 16 GB or more, set the boot jumper to SD, connect Ethernet and power, and note the board's address (192.168.2.99 when cabled straight to a computer; the router assigns one otherwise).
+2. HUMAN, once: from the Mac, `ssh-copy-id xilinx@<ip>`, then change the default password on the board (`passwd`). Never paste a password into the chat or a file.
+3. After the cloud session: copy `seizure_accel.bit`, `.hwh` and `.json` from the results archive's `out/` into `hw/build/` once Phase 8's gate passes (`docs/vivado_cloud_session.md`).
+4. `make export-stream CONFIG=configs/experiments/external_ch8.yaml` (streams into `<processed>/streams/`, on the SU700 drive).
+5. `make deploy BOARD=<ip> CONFIG=configs/experiments/external_ch8.yaml`.
+6. On the board (`ssh xilinx@<ip>`): `sudo -i`, `source /etc/profile.d/pynq_venv.sh`, `cd /home/xilinx/seizure`, then `python3 -m board.verify.run_vectors vectors/*` and `nohup python3 -m board.verify.replay_stream streams/*.npy > replay.log 2>&1 &`. The stream replay may take one to two hours a patient (D88).
+7. On the Mac: `make board-compare BOARD=<ip> CONFIG=configs/experiments/external_ch8.yaml`.

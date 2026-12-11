@@ -16,7 +16,10 @@ Every value comes from the config or from the contract tables in
 :mod:`seizure.golden.arch` and :mod:`seizure.golden.blob`, so the header cannot drift
 from the golden model. ``--tcl`` also writes the part and clock period for
 ``hw/hls/run_hls.tcl``, and ``--vivado-tcl`` the part, board, clock and implementation
-strategy for ``hw/vivado/*.tcl`` (Phase 8).
+strategy for ``hw/vivado/*.tcl`` (Phase 8). ``--overlay-json`` writes every value of the
+header as JSON, with the variant and the config's SHA-256: ``make bitstream`` puts it
+next to the overlay as ``seizure_accel.json``, from which the board's driver learns the
+``ARCH_ID`` and layer shapes the overlay was built with (Phase 9, Task 9.2).
 
 Usage::
 
@@ -28,6 +31,7 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -168,6 +172,17 @@ def render_vivado_tcl(cfg: Config) -> str:
     )
 
 
+def render_overlay_json(cfg: Config) -> str:
+    """The header's values as JSON, for the overlay's ``seizure_accel.json`` (Task 9.2)."""
+    record: dict[str, object] = {
+        "generated_by": "hw/scripts/gen_params.py",
+        "variant": cfg.model.variant,
+        "config_sha256": config_hash(cfg),
+    }
+    record.update(params(cfg))
+    return json.dumps(record, indent=1) + "\n"
+
+
 def _write_if_changed(path: Path, text: str) -> bool:
     """Write ``text`` unless the file already holds it, so make sees no change; whether
     it wrote."""
@@ -185,6 +200,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--tcl", type=Path, default=None)
     ap.add_argument("--vivado-tcl", type=Path, default=None)
+    ap.add_argument("--overlay-json", type=Path, default=None)
     args = ap.parse_args(argv)
     cfg = load_config(args.config, args.set)
     try:
@@ -197,6 +213,8 @@ def main(argv: list[str] | None = None) -> int:
         outputs.append((args.tcl, render_tcl(cfg)))
     if args.vivado_tcl is not None:
         outputs.append((args.vivado_tcl, render_vivado_tcl(cfg)))
+    if args.overlay_json is not None:
+        outputs.append((args.overlay_json, render_overlay_json(cfg)))
     for path, text in outputs:
         state = "wrote" if _write_if_changed(path, text) else "unchanged"
         print(f"gen_params: {state} {path}")

@@ -202,4 +202,4 @@ rm -rf hw/build/vivado_upload && mkdir -p hw/build/vivado_upload/vectors \
   && COPYFILE_DISABLE=1 tar --no-xattrs -czf hw/build/vivado_upload.tar.gz -C hw/build vivado_upload
 ```
 
-The results archive is downloaded data: unpack it into a new, empty folder outside the repository, and read it from there. To rerun the implementation gate on it: `uv run python hw/scripts/check_impl.py --build-dir <folder> --out-dir <folder>/out --report <folder>/phase8_impl.md`.
+The results archive is downloaded data: unpack it into a new, empty folder outside the repository, and read it from there. To rerun the implementation gate on it: `uv run python hw/scripts/check_impl.py --build-dir <folder> --out-dir <folder>/out --report <folder>/phase8_impl.md`. Once the gate passes, copy `seizure_accel.bit`, `.hwh` and `.json` from `<folder>/out/` into `hw/build/`: that is the overlay `make deploy` sends to the board (Phase 9, decisions D85 and D86).

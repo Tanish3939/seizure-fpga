@@ -1,6 +1,10 @@
 """Import rules, checked by reading every import statement.
 
-- R11: code under board/ imports only the standard library, NumPy and pynq.
+- R11: code under board/ imports only the standard library, NumPy, pynq and its own
+  modules (``board.*``). The one exception is board/_golden/filter_fixed.py, the copy of
+  the golden filter, which imports numba only if its numba backend is asked for; the
+  board asks for NumPy, and tests/board/test_golden_copies.py checks that numba is never
+  imported there.
 - src/seizure/golden/ is NumPy-only (numba optional) and imports its siblings
   relatively, so ``make deploy`` can copy it to the board unchanged.
 - src/seizure/eval/alarms.py is NumPy-only, so Phase 9 can copy it to the board for the
@@ -18,10 +22,12 @@ import pytest
 STDLIB = frozenset(sys.stdlib_module_names)
 
 RULES: dict[str, frozenset[str]] = {
-    "board": frozenset({"numpy", "pynq"}),
+    "board": frozenset({"numpy", "pynq", "board"}),
     "src/seizure/golden": frozenset({"numpy", "numba"}),
     "src/seizure/eval/alarms.py": frozenset({"numpy"}),
 }
+#: One file with one more allowed import (see the module docstring).
+EXCEPTIONS: dict[str, frozenset[str]] = {"board/_golden/filter_fixed.py": frozenset({"numba"})}
 
 
 def imported_roots(path: Path) -> set[str]:
@@ -42,11 +48,12 @@ def test_imports_stay_inside_the_allowed_set(repo_root: Path, area: str) -> None
     target = repo_root / area
     files = [target] if target.is_file() else sorted(target.rglob("*.py"))
     assert files, f"no Python files under {area}"
-    bad = {
-        str(path.relative_to(repo_root)): sorted(imported_roots(path) - allowed)
-        for path in files
-        if imported_roots(path) - allowed
-    }
+    bad = {}
+    for path in files:
+        name = path.relative_to(repo_root).as_posix()
+        extra = imported_roots(path) - allowed - EXCEPTIONS.get(name, frozenset())
+        if extra:
+            bad[name] = sorted(extra)
     assert not bad, f"imports outside the standard library and {sorted(RULES[area])}: {bad}"
 
 

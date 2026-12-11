@@ -15,6 +15,9 @@ accident.
     seizure quant --jobs 4                                  # INT8 and INT4 QAT, profiles, report
     seizure vectors                                         # golden test vectors
     seizure personalize --jobs 8                            # Phase 6 stages, profiles, report
+    seizure export-stream --cases chb06 --fold 0            # a test stream for the board
+    seizure deploy-manifest --board 192.168.2.99            # what make deploy copies
+    seizure board-compare --board 192.168.2.99              # the board's results vs the host's
 """
 
 from __future__ import annotations
@@ -303,6 +306,67 @@ def _cmd_vectors(cfg: Config, args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_export_stream(cfg: Config, args: argparse.Namespace) -> int:
+    from seizure.data.stream_export import ExportError, run_export
+
+    try:
+        metas = run_export(cfg, args.cases, args.fold, args.out)
+    except (ExportError, OSError, KeyError, ValueError) as exc:
+        print(f"seizure export-stream: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    for m in metas:
+        scored = sum(b - a for a, b in m["scored"])
+        print(
+            f"{m['case']} {m['fold']}: {m['windows']} windows ({scored} scored), "
+            f"profile {m['profile']['profile_id']}, {m['samples']['file']}"
+        )
+    return 0
+
+
+def _cmd_deploy_manifest(cfg: Config, args: argparse.Namespace) -> int:
+    from seizure.deploy import DeployError, write_manifest
+
+    try:
+        record = write_manifest(
+            cfg,
+            Path(args.out),
+            board=args.board,
+            vector_sets=args.vectors or None,
+            streams=args.stream or None,
+            profiles=args.profile,
+        )
+    except (DeployError, OSError, KeyError, ValueError) as exc:
+        print(f"seizure deploy-manifest: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    print(
+        f"{record['target']}:{record['deploy_dir']}: overlay, board/, "
+        f"{len(record['vector_sets'])} vector set(s), {len(record['streams'])} stream(s), "
+        f"{len(record['profiles'])} extra profile(s); manifest in {args.out}"
+    )
+    return 0
+
+
+def _cmd_board_compare(cfg: Config, args: argparse.Namespace) -> int:
+    from seizure.eval.board_compare import BoardCompareError, run_compare
+
+    try:
+        record = run_compare(cfg, args.board, args.results, args.streams)
+    except (BoardCompareError, OSError, KeyError, ValueError) as exc:
+        print(f"seizure board-compare: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    for v in record["vector_sets"]:
+        print(f"vectors {v['set']}: {v['exact']}/{v['compared']} exact")
+    for s in record["streams"]:
+        failed = [c["check"] for c in s["checks"] if not c["ok"]]
+        print(f"stream {s['stream']}: {'exact' if s['passed'] else 'FAILED: ' + ', '.join(failed)}")
+    print(
+        f"patients with an exact stream: {record['patients_with_exact_stream'] or 'none'}; "
+        f"missing: {record['patients_missing'] or 'none'}; "
+        f"{'PASS' if record['passed'] else 'FAIL'}"
+    )
+    return 0 if record["passed"] else EXIT_FAILED
+
+
 def _stub(name: str, phase: int) -> Handler:
     def handler(cfg: Config, args: argparse.Namespace) -> int:
         print(
@@ -454,6 +518,56 @@ def build_parser() -> argparse.ArgumentParser:
         help="write golden test vectors for HLS and the board [Phase 5]",
     )
     vectors_cmd.set_defaults(handler=_cmd_vectors)
+    export_cmd = sub.add_parser(
+        "export-stream",
+        parents=[common],
+        help="write one fold's test stream, raw samples and profile, for the board [Phase 9]",
+    )
+    export_cmd.add_argument(
+        "--cases",
+        type=_case_list,
+        default=None,
+        help="comma-separated (default: every included case)",
+    )
+    export_cmd.add_argument(
+        "--fold", type=int, default=None, help="Phase 5 fold index (default: each case's first)"
+    )
+    export_cmd.add_argument(
+        "--out", type=Path, default=None, help="output folder (default: <processed>/streams)"
+    )
+    export_cmd.set_defaults(handler=_cmd_export_stream)
+    manifest_cmd = sub.add_parser(
+        "deploy-manifest",
+        parents=[common],
+        help="list what make deploy copies to the board, and write deploy_info.json [Phase 9]",
+    )
+    manifest_cmd.add_argument("--board", default=None, help="address (default: board.host)")
+    manifest_cmd.add_argument("--out", default="hw/build/deploy", help="(default: hw/build/deploy)")
+    manifest_cmd.add_argument(
+        "--vectors", action="append", type=Path, default=[], help="a vector set (default: all)"
+    )
+    manifest_cmd.add_argument(
+        "--stream", action="append", type=Path, default=[], help="a stream's .npy (default: all)"
+    )
+    manifest_cmd.add_argument(
+        "--profile", action="append", type=Path, default=[], help="an extra profile blob"
+    )
+    manifest_cmd.set_defaults(handler=_cmd_deploy_manifest)
+    compare_cmd = sub.add_parser(
+        "board-compare",
+        parents=[common],
+        help="pull the board's results and check them against the host's exactly [Phase 9]",
+    )
+    compare_cmd.add_argument(
+        "--board", default=None, help="pull from this address first (default: no pull)"
+    )
+    compare_cmd.add_argument(
+        "--results", type=Path, default=None, help="board results (default: <results>/board)"
+    )
+    compare_cmd.add_argument(
+        "--streams", type=Path, default=None, help="exported streams (default: <processed>/streams)"
+    )
+    compare_cmd.set_defaults(handler=_cmd_board_compare)
 
     for name, (phase, text) in STUBS.items():
         stub_cmd = sub.add_parser(name, parents=[common], help=f"{text} [Phase {phase}]")

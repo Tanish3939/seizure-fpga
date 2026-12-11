@@ -24,6 +24,8 @@ SPEC_SUBCOMMANDS = {
     "personalize",
     "report",
     "external-test",
+    "export-stream",
+    "board-compare",
 }
 
 
@@ -36,10 +38,12 @@ BUILT = {
     "quant",
     "vectors",
     "personalize",
+    "export-stream",
+    "board-compare",
 }
 #: Built commands without --cases and --jobs.
-NO_JOBS = {"vectors"}
-EXTRA = {"config", "train-report"}  # commands SPEC.md does not list
+NO_JOBS = {"vectors", "export-stream", "board-compare"}
+EXTRA = {"config", "train-report", "deploy-manifest"}  # commands SPEC.md does not list
 
 
 def test_stub_list_is_the_spec_list_minus_built_commands() -> None:

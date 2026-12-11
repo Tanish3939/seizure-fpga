@@ -65,7 +65,8 @@ exit 2; }; done
 VIVADO            ?= vivado
 VIVADO_BOARD_REPO ?=
 VIVADO_TCL_PARAMS := hw/build/vivado_params.tcl
-OVERLAY           := hw/build/seizure_accel.bit hw/build/seizure_accel.hwh
+OVERLAY           := hw/build/seizure_accel.bit hw/build/seizure_accel.hwh \
+                     hw/build/seizure_accel.json
 VIVADO_RUN  = mkdir -p hw/build && cd hw/build && VIVADO_ROOT="$(CURDIR)" \
               VIVADO_BOARD_REPO="$(if $(VIVADO_BOARD_REPO),$(abspath $(VIVADO_BOARD_REPO)))" \
               $(VIVADO) -mode batch -nojournal -log $(1).log -source "$(CURDIR)/hw/vivado/$(1).tcl"
@@ -73,9 +74,22 @@ NEED_VIVADO = @command -v $(VIVADO) >/dev/null 2>&1 || { echo "make $@: needs Vi
 2023.1 ($(VIVADO) on PATH), which runs on Linux x86-64 only (decisions D1, O1); \
 docs/vivado_cloud_session.md runs it on a rented machine." >&2; exit 2; }
 
+# Phase 9: the board. make deploy copies board/ (with fresh copies of the golden model in
+# board/_golden/), the overlay, vector sets, exported streams and any PROFILES to
+# <board.user>@$(BOARD):<board.deploy_dir> over SSH with keys (decisions D85).
+BOARD_GOLDEN := $(addprefix src/seizure/golden/,arch.py blob.py cnn_int.py filter_fixed.py \
+                fixed.py vectors.py) src/seizure/eval/alarms.py
+DEPLOY_STAGE := hw/build/deploy
+VECTOR_SETS  ?=
+STREAMS      ?=
+PROFILES     ?=
+CASES        ?=
+FOLD         ?=
+
 .PHONY: help setup test lint data baseline filter-golden train train-report quant vectors \
         personalize \
-        hls-params hls-host hls-csim hls-cosim ip hls-ip bitstream impl-check deploy report FORCE
+        hls-params hls-host hls-csim hls-cosim ip hls-ip bitstream impl-check deploy \
+        board-golden export-stream board-compare report FORCE
 
 help: ## List targets and the phase that builds each one
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -172,14 +186,29 @@ run make ip (Phase 7) first" >&2; exit 2; }
 	rm -rf hw/build/out $(OVERLAY)
 	$(call VIVADO_RUN,build_bd)
 	$(call VIVADO_RUN,build_bitstream)
+	$(RUN) python hw/scripts/gen_params.py $(CFG_ARGS) --out $(HLS_PARAMS) \
+		--overlay-json hw/build/out/seizure_accel.json
 	@$(MAKE) --no-print-directory impl-check
 
 impl-check: ## [Phase 8] Gate on hw/build/out/, then copy the overlay to hw/build/ if it passes
 	$(RUN) python hw/scripts/check_impl.py $(CFG_ARGS)
-	cp hw/build/out/seizure_accel.bit hw/build/out/seizure_accel.hwh hw/build/
+	cp hw/build/out/seizure_accel.bit hw/build/out/seizure_accel.hwh \
+		hw/build/out/seizure_accel.json hw/build/
 
-deploy: ## [Phase 9] Copy board/, the overlay and profiles to the board (BOARD=<ip>)
-	$(call NOT_YET,9)
+board-golden: ## [Phase 9] Copy the golden model into board/_golden/
+	cp $(BOARD_GOLDEN) board/_golden/
+
+deploy: board-golden ## [Phase 9] Copy board/, the overlay, vectors and streams to the board (BOARD=<ip>)
+	$(SEIZURE) deploy-manifest $(CFG_ARGS) --out $(DEPLOY_STAGE) $(if $(BOARD),--board $(BOARD)) \
+	  $(foreach v,$(VECTOR_SETS),--vectors $(v)) $(foreach v,$(STREAMS),--stream $(v)) \
+	  $(foreach v,$(PROFILES),--profile $(v))
+	bash hw/scripts/deploy.sh push $(DEPLOY_STAGE)/manifest.tsv
+
+export-stream: ## [Phase 9] Write test streams for the board (CASES=chb01,chb02 FOLD=0)
+	$(SEIZURE) export-stream $(CFG_ARGS) $(if $(CASES),--cases $(CASES)) $(if $(FOLD),--fold $(FOLD))
+
+board-compare: ## [Phase 9] Pull the board's results (BOARD=<ip>) and compare them with the host's
+	$(SEIZURE) board-compare $(CFG_ARGS) $(if $(BOARD),--board $(BOARD))
 
 report: ## [Phase 10] Regenerate every report from results files
 	$(SEIZURE) report $(CFG_ARGS)

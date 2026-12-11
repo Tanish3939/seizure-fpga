@@ -9,13 +9,14 @@ committed header must be what the script writes from the default config.
 from __future__ import annotations
 
 import importlib.util
+import json
 import re
 import sys
 from pathlib import Path
 
 import pytest
 
-from seizure.config import load_config
+from seizure.config import config_hash, load_config
 from seizure.golden.arch import HW_VERSION
 from seizure.golden.blob import blob_words
 
@@ -137,6 +138,20 @@ def test_main_writes_header_and_tcl_only_when_changed(
     stamps = [path.stat().st_mtime_ns for path in (header, tcl, vivado)]
     assert gen.main(args) == 0
     assert [path.stat().st_mtime_ns for path in (header, tcl, vivado)] == stamps
+
+
+def test_main_writes_the_overlay_json(gen, tmp_path: Path, default_config_path: Path) -> None:
+    """``seizure_accel.json``, which ``make bitstream`` writes beside the overlay for the
+    driver (Task 9.2): the header's values and the config's hash."""
+    out = tmp_path / "seizure_accel.json"
+    args = ["--config", str(default_config_path), "--out", str(tmp_path / "accel_params.h")]
+    assert gen.main([*args, "--overlay-json", str(out)]) == 0
+    record = json.loads(out.read_text("utf-8"))
+    cfg = load_config(default_config_path)
+    assert record["config_sha256"] == config_hash(cfg)
+    assert record["generated_by"] == "hw/scripts/gen_params.py" and record["variant"] == "v1"
+    assert record["ARCH_ID"] == 1 and record["HW_VERSION"] == HW_VERSION
+    assert record["MAX_CH"] == 8 and record["BLOB_MAX_WORDS"] == blob_words(1, 8)
 
 
 @pytest.mark.parametrize(

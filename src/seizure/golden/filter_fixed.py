@@ -15,7 +15,9 @@ zeroes every state.
 - :func:`filter_ref` is the obviously-correct reference: Python integers, one sample at a
   time, every saturation spelled out, nothing that can overflow.
 - :func:`filter_fast` is the same arithmetic in int64: a numba loop, or a NumPy loop
-  when numba is absent (the board, R11). int64 is safe only while every state stays
+  when numba is absent or not asked for. numba is imported only when its backend is
+  picked, so the board, which always asks for NumPy, never imports it (R11). int64 is
+  safe only while every state stays
   below 2^37 in magnitude (decision D37; N3 wrote 2^38), so it checks that and raises
   :class:`StateRangeError` otherwise. No int16 input comes near: with the N3
   coefficients, states peak at 2^32.3.
@@ -35,10 +37,11 @@ import numpy as np
 
 from .fixed import rshift_round, sat
 
-try:  # numba is optional: the board has only NumPy (R11).
-    import numba
-except ImportError:  # pragma: no cover - numba is installed on the host
-    numba = None
+#: The numba module once :func:`_numba` has imported it, ``None`` before that or if it is
+#: not installed. It is imported on first demand, not here, so code that asks only for
+#: the NumPy backend never imports it: the board (R11, Phase 9).
+numba: Any = None
+_numba_imported = False
 
 __all__ = [
     "BACKENDS",
@@ -120,9 +123,22 @@ class FilterFormat:
 N3_FORMAT = FilterFormat()
 
 
+def _numba() -> Any:
+    """numba, imported the first time it is needed; ``None`` if it is not installed."""
+    global numba, _numba_imported
+    if not _numba_imported:
+        _numba_imported = True
+        try:
+            import numba as module
+        except ImportError:  # pragma: no cover - numba is installed on the host
+            module = None
+        numba = module
+    return numba
+
+
 def have_numba() -> bool:
-    """Whether :func:`filter_fast` can use its numba backend."""
-    return numba is not None
+    """Whether :func:`filter_fast` can use its numba backend (this imports numba)."""
+    return _numba() is not None
 
 
 def reset_state(n_channels: int) -> np.ndarray:
@@ -267,10 +283,10 @@ def _fast_state(state: np.ndarray, n_channels: int) -> np.ndarray:
 
 def _pick_backend(backend: str | None) -> str:
     if backend is None:
-        return "numba" if numba is not None else "numpy"
+        return "numba" if _numba() is not None else "numpy"
     if backend not in BACKENDS:
         raise ValueError(f"backend must be one of {BACKENDS}, got {backend!r}")
-    if backend == "numba" and numba is None:
+    if backend == "numba" and _numba() is None:
         raise RuntimeError("the numba backend needs numba, which is not installed")
     return backend
 
@@ -319,7 +335,7 @@ def _numba_kernel():  # noqa: ANN202
     """The compiled kernel, built on first use (and cached on disk by numba)."""
     global _compiled
     if _compiled is None:
-        _compiled = numba.njit(cache=True, nogil=True)(_kernel)
+        _compiled = _numba().njit(cache=True, nogil=True)(_kernel)
     return _compiled
 
 

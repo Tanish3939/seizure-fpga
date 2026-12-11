@@ -127,12 +127,14 @@ def run_windows(
     *,
     state: np.ndarray | None = None,
     fmt: FilterFormat = N3_FORMAT,
+    backend: str | None = None,
 ) -> tuple[Expected, np.ndarray]:
     """Expected outputs of one call per window; ``samples`` int16 ``(windows, n_channels,
     samples)``, raw or (for bypassed windows) already filtered.
 
     ``state`` is the filter state before the first window (``None``: zero, as after a
-    reset). Returns the outputs and the filter state after the last window.
+    reset). ``backend`` is :func:`filter_fast`'s; the board asks for ``"numpy"`` (R11).
+    Returns the outputs and the filter state after the last window.
     """
     x, f = _check_windows(profile, samples, flags)
     n_windows, n_ch, _ = x.shape
@@ -144,7 +146,7 @@ def run_windows(
         if f[i] & FLAG_BYPASS_FILTER:
             y16[i] = x[i]
         else:
-            y, st = filter_fast(x[i], profile.filter_coeffs, st, fmt)
+            y, st = filter_fast(x[i], profile.filter_coeffs, st, fmt, backend=backend)
             y16[i] = to_y16(y, fmt.state_frac)
     x8 = to_x8(y16, profile.input_shift)
     out = infer_batch(profile, x8)

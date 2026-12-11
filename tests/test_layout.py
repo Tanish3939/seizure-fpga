@@ -26,6 +26,8 @@ DIRECTORIES = [
     "hw/rtl",  # not in SPEC.md's layout; added in Phase 7 for cycle_counter.v (D73, O7)
     "hw/vivado",
     "board/_golden",
+    "board/driver",  # Task 9.2's driver; with board/verify, the task paths (D84, O9)
+    "board/verify",  # Tasks 9.3 and 9.4's scripts
     "board/notebooks",
     "cpu_baseline",
     "vectors/sample",
@@ -45,6 +47,8 @@ PACKAGES = [
     "src/seizure/personalize",
     "board",
     "board/_golden",
+    "board/driver",
+    "board/verify",
 ]
 
 FILES = [
