@@ -4,7 +4,7 @@
   "run": "results/ch8",
   "project": "results"
  },
- "generated_utc": "2026-12-11T21:29:26+00:00",
+ "generated_utc": "2026-12-11T22:43:15+00:00",
  "numbers": [
   {
    "text": "16",
@@ -181,6 +181,84 @@
      "summary",
      "ps",
      "n_significant"
+    ]
+   }
+  },
+  {
+   "text": "0",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "base",
+     "n_significant"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "base",
+     "n_patients"
+    ]
+   }
+  },
+  {
+   "text": "0",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "calibA",
+     "n_significant"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "calibA",
+     "n_patients"
+    ]
+   }
+  },
+  {
+   "text": "0",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "ftB1",
+     "n_significant"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "ftB1",
+     "n_patients"
     ]
    }
   },
@@ -2075,6 +2153,1329 @@
    }
   },
   {
+   "text": "1",
+   "fmt": "int",
+   "source": {
+    "op": "len",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "dropped"
+    ]
+   }
+  },
+  {
+   "text": "13",
+   "fmt": "int",
+   "source": {
+    "op": "len",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "len",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "included"
+    ]
+   }
+  },
+  {
+   "text": "1",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "protocol",
+     "min_scorable_leading_seizures"
+    ]
+   }
+  },
+  {
+   "text": "13.5",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     0,
+     "recorded_h"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     0,
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     0,
+     "n_leading"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     0,
+     "n_scorable"
+    ]
+   }
+  },
+  {
+   "text": "2.0",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     0,
+     "interictal_h"
+    ]
+   }
+  },
+  {
+   "text": "2.02",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     0,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     0,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "24.2",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     1,
+     "recorded_h"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     1,
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     1,
+     "n_leading"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     1,
+     "n_scorable"
+    ]
+   }
+  },
+  {
+   "text": "12.4",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     1,
+     "interictal_h"
+    ]
+   }
+  },
+  {
+   "text": "6.0",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     2,
+     "recorded_h"
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     2,
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     2,
+     "n_leading"
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     2,
+     "n_scorable"
+    ]
+   }
+  },
+  {
+   "text": "0.0",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     2,
+     "interictal_h"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     2,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     2,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "11.9",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     2,
+     "reasons",
+     1
+    ]
+   }
+  },
+  {
+   "text": "10",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     2,
+     "reasons",
+     1
+    ]
+   }
+  },
+  {
+   "text": "12.1",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     3,
+     "recorded_h"
+    ]
+   }
+  },
+  {
+   "text": "5",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     3,
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "5",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     3,
+     "n_leading"
+    ]
+   }
+  },
+  {
+   "text": "5",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     3,
+     "n_scorable"
+    ]
+   }
+  },
+  {
+   "text": "0.0",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     3,
+     "interictal_h"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     3,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     3,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "8.7",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     4,
+     "recorded_h"
+    ]
+   }
+  },
+  {
+   "text": "1",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     4,
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "1",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     4,
+     "n_leading"
+    ]
+   }
+  },
+  {
+   "text": "1",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     4,
+     "n_scorable"
+    ]
+   }
+  },
+  {
+   "text": "2.1",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     4,
+     "interictal_h"
+    ]
+   }
+  },
+  {
+   "text": "2.13",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     4,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     4,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "6.8",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     5,
+     "recorded_h"
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     5,
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     5,
+     "n_leading"
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     5,
+     "n_scorable"
+    ]
+   }
+  },
+  {
+   "text": "0.0",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     5,
+     "interictal_h"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     5,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     5,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "10.5",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     5,
+     "reasons",
+     1
+    ]
+   }
+  },
+  {
+   "text": "10",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     5,
+     "reasons",
+     1
+    ]
+   }
+  },
+  {
+   "text": "18.7",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     6,
+     "recorded_h"
+    ]
+   }
+  },
+  {
+   "text": "10",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     6,
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "10",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     6,
+     "n_leading"
+    ]
+   }
+  },
+  {
+   "text": "10",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     6,
+     "n_scorable"
+    ]
+   }
+  },
+  {
+   "text": "0.0",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     6,
+     "interictal_h"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     6,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     6,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "12.8",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     6,
+     "reasons",
+     1
+    ]
+   }
+  },
+  {
+   "text": "10",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     6,
+     "reasons",
+     1
+    ]
+   }
+  },
+  {
+   "text": "2.4",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     7,
+     "recorded_h"
+    ]
+   }
+  },
+  {
+   "text": "1",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     7,
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "1",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     7,
+     "n_leading"
+    ]
+   }
+  },
+  {
+   "text": "1",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     7,
+     "n_scorable"
+    ]
+   }
+  },
+  {
+   "text": "0.0",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     7,
+     "interictal_h"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     7,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     7,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "6.1",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     8,
+     "recorded_h"
+    ]
+   }
+  },
+  {
+   "text": "4",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     8,
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "4",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     8,
+     "n_leading"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     8,
+     "n_scorable"
+    ]
+   }
+  },
+  {
+   "text": "0.0",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     8,
+     "interictal_h"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     8,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     8,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "15.7",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     8,
+     "reasons",
+     1
+    ]
+   }
+  },
+  {
+   "text": "10",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     8,
+     "reasons",
+     1
+    ]
+   }
+  },
+  {
+   "text": "8.7",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     9,
+     "recorded_h"
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     9,
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     9,
+     "n_leading"
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     9,
+     "n_scorable"
+    ]
+   }
+  },
+  {
+   "text": "0.0",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     9,
+     "interictal_h"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     9,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     9,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "20.5",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     10,
+     "recorded_h"
+    ]
+   }
+  },
+  {
+   "text": "4",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     10,
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "4",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     10,
+     "n_leading"
+    ]
+   }
+  },
+  {
+   "text": "4",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     10,
+     "n_scorable"
+    ]
+   }
+  },
+  {
+   "text": "5.8",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     10,
+     "interictal_h"
+    ]
+   }
+  },
+  {
+   "text": "4.9",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     11,
+     "recorded_h"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     11,
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     11,
+     "n_leading"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     11,
+     "n_scorable"
+    ]
+   }
+  },
+  {
+   "text": "0.0",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     11,
+     "interictal_h"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     11,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     11,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "5.1",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     12,
+     "recorded_h"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     12,
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     12,
+     "n_leading"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     12,
+     "n_scorable"
+    ]
+   }
+  },
+  {
+   "text": "0.0",
+   "fmt": "f1",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     12,
+     "interictal_h"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     12,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     12,
+     "reasons",
+     0
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "text",
+   "source": {
+    "op": "text",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "dropped",
+     0,
+     "reason"
+    ]
+   }
+  },
+  {
    "text": "256",
    "fmt": "int",
    "source": {
@@ -3627,6 +5028,240 @@
     "path": [
      "summary",
      "ps",
+     "median_window_auc"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "base",
+     "n_patients"
+    ]
+   }
+  },
+  {
+   "text": "0",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "base",
+     "n_significant"
+    ]
+   }
+  },
+  {
+   "text": "0.17",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "base",
+     "median_sensitivity"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "base",
+     "median_fpr_per_h"
+    ]
+   }
+  },
+  {
+   "text": "0.01",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "base",
+     "median_tiw"
+    ]
+   }
+  },
+  {
+   "text": "0.57",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "base",
+     "median_window_auc"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "calibA",
+     "n_patients"
+    ]
+   }
+  },
+  {
+   "text": "0",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "calibA",
+     "n_significant"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "calibA",
+     "median_sensitivity"
+    ]
+   }
+  },
+  {
+   "text": "0.44",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "calibA",
+     "median_fpr_per_h"
+    ]
+   }
+  },
+  {
+   "text": "0.25",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "calibA",
+     "median_tiw"
+    ]
+   }
+  },
+  {
+   "text": "0.63",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "calibA",
+     "median_window_auc"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "ftB1",
+     "n_patients"
+    ]
+   }
+  },
+  {
+   "text": "0",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "ftB1",
+     "n_significant"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "ftB1",
+     "median_sensitivity"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "ftB1",
+     "median_fpr_per_h"
+    ]
+   }
+  },
+  {
+   "text": "0.07",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "ftB1",
+     "median_tiw"
+    ]
+   }
+  },
+  {
+   "text": "0.56",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "ftB1",
      "median_window_auc"
     ]
    }
@@ -19266,6 +20901,726 @@
    }
   },
   {
+   "text": "1",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "base",
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "0",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "base",
+     "n_predicted"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "base",
+     "sensitivity"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "base",
+     "fpr_per_h"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "base",
+     "tiw"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "base",
+     "ioc"
+    ]
+   }
+  },
+  {
+   "text": "1",
+   "fmt": "g3",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "base",
+     "p_value"
+    ]
+   }
+  },
+  {
+   "text": "0.59",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "base",
+     "window_auc"
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "base",
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "1",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "base",
+     "n_predicted"
+    ]
+   }
+  },
+  {
+   "text": "0.33",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "base",
+     "sensitivity"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "base",
+     "fpr_per_h"
+    ]
+   }
+  },
+  {
+   "text": "0.03",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "base",
+     "tiw"
+    ]
+   }
+  },
+  {
+   "text": "0.31",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "base",
+     "ioc"
+    ]
+   }
+  },
+  {
+   "text": "0.0671",
+   "fmt": "g3",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "base",
+     "p_value"
+    ]
+   }
+  },
+  {
+   "text": "0.54",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "base",
+     "window_auc"
+    ]
+   }
+  },
+  {
+   "text": "1",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "calibA",
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "0",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "calibA",
+     "n_predicted"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "calibA",
+     "sensitivity"
+    ]
+   }
+  },
+  {
+   "text": "0.88",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "calibA",
+     "fpr_per_h"
+    ]
+   }
+  },
+  {
+   "text": "0.46",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "calibA",
+     "tiw"
+    ]
+   }
+  },
+  {
+   "text": "-0.40",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "calibA",
+     "ioc"
+    ]
+   }
+  },
+  {
+   "text": "1",
+   "fmt": "g3",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "calibA",
+     "p_value"
+    ]
+   }
+  },
+  {
+   "text": "0.57",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "calibA",
+     "window_auc"
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "calibA",
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "0",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "calibA",
+     "n_predicted"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "calibA",
+     "sensitivity"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "calibA",
+     "fpr_per_h"
+    ]
+   }
+  },
+  {
+   "text": "0.04",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "calibA",
+     "tiw"
+    ]
+   }
+  },
+  {
+   "text": "-0.03",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "calibA",
+     "ioc"
+    ]
+   }
+  },
+  {
+   "text": "1",
+   "fmt": "g3",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "calibA",
+     "p_value"
+    ]
+   }
+  },
+  {
+   "text": "0.69",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "calibA",
+     "window_auc"
+    ]
+   }
+  },
+  {
+   "text": "1",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "ftB1",
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "0",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "ftB1",
+     "n_predicted"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "ftB1",
+     "sensitivity"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "ftB1",
+     "fpr_per_h"
+    ]
+   }
+  },
+  {
+   "text": "0.10",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "ftB1",
+     "tiw"
+    ]
+   }
+  },
+  {
+   "text": "-0.08",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "ftB1",
+     "ioc"
+    ]
+   }
+  },
+  {
+   "text": "1",
+   "fmt": "g3",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "ftB1",
+     "p_value"
+    ]
+   }
+  },
+  {
+   "text": "0.44",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN03",
+     "results",
+     "ftB1",
+     "window_auc"
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "ftB1",
+     "n_seizures"
+    ]
+   }
+  },
+  {
+   "text": "0",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "ftB1",
+     "n_predicted"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "ftB1",
+     "sensitivity"
+    ]
+   }
+  },
+  {
+   "text": "0.00",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "ftB1",
+     "fpr_per_h"
+    ]
+   }
+  },
+  {
+   "text": "0.04",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "ftB1",
+     "tiw"
+    ]
+   }
+  },
+  {
+   "text": "-0.03",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "ftB1",
+     "ioc"
+    ]
+   }
+  },
+  {
+   "text": "1",
+   "fmt": "g3",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "ftB1",
+     "p_value"
+    ]
+   }
+  },
+  {
+   "text": "0.69",
+   "fmt": "f2",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "results",
+     "PN14",
+     "results",
+     "ftB1",
+     "window_auc"
+    ]
+   }
+  },
+  {
    "text": "2,678,950",
    "fmt": "thou",
    "source": {
@@ -19390,6 +21745,80 @@
     "file": "run:fp32/v1/results.json",
     "path": [
      "skipped"
+    ]
+   }
+  },
+  {
+   "text": "50",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "protocol",
+     "notch_hz"
+    ]
+   }
+  },
+  {
+   "text": "60",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:filter/results.json",
+    "path": [
+     "filter",
+     "notch_hz"
+    ]
+   }
+  },
+  {
+   "text": "3",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "protocol",
+     "min_interictal_h"
+    ]
+   }
+  },
+  {
+   "text": "2",
+   "fmt": "int",
+   "source": {
+    "op": "value",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "summary",
+     "base",
+     "n_patients"
+    ]
+   }
+  },
+  {
+   "text": "11",
+   "fmt": "int",
+   "source": {
+    "op": "count",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients",
+     "*",
+     "included"
+    ],
+    "equals": false
+   }
+  },
+  {
+   "text": "13",
+   "fmt": "int",
+   "source": {
+    "op": "len",
+    "file": "run:external/siena/results.json",
+    "path": [
+     "patients"
     ]
    }
   }
