@@ -1,0 +1,13 @@
+{
+ "config_sha256": "6cc18089f5611e782435bb156e79e5a7e66e73a7651639ce878b9d0c94082bea",
+ "git_commit": "60d6764ceb27",
+ "seed": 1234,
+ "generated_utc": "2026-12-11T21:29:26+00:00",
+ "task": "SPEC.md Task 10.3",
+ "vivado_estimate": null,
+ "board_measurement": null,
+ "missing": [
+  "no hw/impl.json: run make bitstream (Phase 8)",
+  "no board/power_manual.json: the HUMAN power measurement (Task 10.3)"
+ ]
+}

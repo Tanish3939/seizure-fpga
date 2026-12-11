@@ -1,0 +1,229 @@
+{
+ "config_sha256": "88da90d62bafe58d406399ade28dbdafd92c54e5cfdb821b87754cff297b5fe0",
+ "git_commit": "60d6764ceb27",
+ "seed": 1234,
+ "generated_utc": "2026-12-11T21:29:24+00:00",
+ "task": "SPEC.md Task 10.5: the bit-exactness chain",
+ "step": "host",
+ "label": "C simulation on the development machine: the accelerator's C++ built by the host compiler with AMD's ap_int headers, not Vitis HLS",
+ "log": "hw/build/host.log",
+ "exit_status": 0,
+ "passed": true,
+ "sets": [
+  {
+   "set": "sample",
+   "windows": 4,
+   "passes": {
+    "INFER": "exact",
+    "DEBUG_TAP": "exact",
+    "DEBUG_LAYERS": "exact",
+    "FILTER_ONLY": "exact",
+    "mixed modes": "exact"
+   },
+   "swap_each_way": {
+    "windows": 4,
+    "result": "exact"
+   },
+   "exact": true
+  },
+  {
+   "set": "bypass",
+   "windows": 8,
+   "passes": {
+    "INFER": "exact",
+    "DEBUG_TAP": "exact",
+    "DEBUG_LAYERS": "exact",
+    "FILTER_ONLY": "exact",
+    "mixed modes": "exact"
+   },
+   "swap_each_way": {
+    "windows": 8,
+    "result": "exact"
+   },
+   "exact": true
+  },
+  {
+   "set": "chb06",
+   "windows": 100,
+   "passes": {
+    "INFER": "exact",
+    "DEBUG_TAP": "exact",
+    "DEBUG_LAYERS": "exact",
+    "FILTER_ONLY": "exact",
+    "mixed modes": "exact"
+   },
+   "swap_each_way": {
+    "windows": 10,
+    "result": "exact"
+   },
+   "exact": true
+  },
+  {
+   "set": "chb07",
+   "windows": 100,
+   "passes": {
+    "INFER": "exact",
+    "DEBUG_TAP": "exact",
+    "DEBUG_LAYERS": "exact",
+    "FILTER_ONLY": "exact",
+    "mixed modes": "exact"
+   },
+   "swap_each_way": {
+    "windows": 10,
+    "result": "exact"
+   },
+   "exact": true
+  },
+  {
+   "set": "chb23",
+   "windows": 100,
+   "passes": {
+    "INFER": "exact",
+    "DEBUG_TAP": "exact",
+    "DEBUG_LAYERS": "exact",
+    "FILTER_ONLY": "exact",
+    "mixed modes": "exact"
+   },
+   "swap_each_way": {
+    "windows": 10,
+    "result": "exact"
+   },
+   "exact": true
+  },
+  {
+   "set": "impulse",
+   "windows": 8,
+   "passes": {
+    "INFER": "exact",
+    "DEBUG_TAP": "exact",
+    "DEBUG_LAYERS": "exact",
+    "FILTER_ONLY": "exact",
+    "mixed modes": "exact"
+   },
+   "swap_each_way": {
+    "windows": 8,
+    "result": "exact"
+   },
+   "exact": true
+  },
+  {
+   "set": "noise",
+   "windows": 8,
+   "passes": {
+    "INFER": "exact",
+    "DEBUG_TAP": "exact",
+    "DEBUG_LAYERS": "exact",
+    "FILTER_ONLY": "exact",
+    "mixed modes": "exact"
+   },
+   "swap_each_way": {
+    "windows": 8,
+    "result": "exact"
+   },
+   "exact": true
+  },
+  {
+   "set": "reset",
+   "windows": 8,
+   "passes": {
+    "INFER": "exact",
+    "DEBUG_TAP": "exact",
+    "DEBUG_LAYERS": "exact",
+    "FILTER_ONLY": "exact",
+    "mixed modes": "exact"
+   },
+   "swap_each_way": {
+    "windows": 8,
+    "result": "exact"
+   },
+   "exact": true
+  },
+  {
+   "set": "square",
+   "windows": 8,
+   "passes": {
+    "INFER": "exact",
+    "DEBUG_TAP": "exact",
+    "DEBUG_LAYERS": "exact",
+    "FILTER_ONLY": "exact",
+    "mixed modes": "exact"
+   },
+   "swap_each_way": {
+    "windows": 8,
+    "result": "exact"
+   },
+   "exact": true
+  },
+  {
+   "set": "zeros",
+   "windows": 8,
+   "passes": {
+    "INFER": "exact",
+    "DEBUG_TAP": "exact",
+    "DEBUG_LAYERS": "exact",
+    "FILTER_ONLY": "exact",
+    "mixed modes": "exact"
+   },
+   "swap_each_way": {
+    "windows": 8,
+    "result": "exact"
+   },
+   "exact": true
+  }
+ ],
+ "set_swaps": [
+  {
+   "from": "sample",
+   "to": "bypass",
+   "result": "exact"
+  },
+  {
+   "from": "bypass",
+   "to": "chb06",
+   "result": "exact"
+  },
+  {
+   "from": "chb06",
+   "to": "chb07",
+   "result": "exact"
+  },
+  {
+   "from": "chb07",
+   "to": "chb23",
+   "result": "exact"
+  },
+  {
+   "from": "chb23",
+   "to": "impulse",
+   "result": "exact"
+  },
+  {
+   "from": "impulse",
+   "to": "noise",
+   "result": "exact"
+  },
+  {
+   "from": "noise",
+   "to": "reset",
+   "result": "exact"
+  },
+  {
+   "from": "reset",
+   "to": "square",
+   "result": "exact"
+  },
+  {
+   "from": "square",
+   "to": "zeros",
+   "result": "exact"
+  }
+ ],
+ "windows": 352,
+ "checks": 1744032,
+ "mismatches": 0,
+ "verdict": "PASS",
+ "cycles": {
+  "cycles_compute": 0,
+  "cycles_total": 0
+ }
+}

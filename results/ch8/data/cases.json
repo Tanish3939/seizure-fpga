@@ -1,0 +1,803 @@
+{
+ "config_sha256": "24f45056ff9ef374192146bd9dd0de0b2f769d80b1441d9d19dd5c63f077b695",
+ "git_commit": "75ca98cbcf1d",
+ "seed": 1234,
+ "generated_utc": "2026-12-08T09:22:54+00:00",
+ "sha256sums_sha256": "f1698efeb9fef887e55cedf6eda13386d9a888db663aec48b2aa194b7b753d2b",
+ "cases": [
+  {
+   "case": "chb01",
+   "n_files": 42,
+   "recorded_h": 40.55222222222222,
+   "usable_h": 40.55222222222222,
+   "dropped_files": [],
+   "n_seizures": 7,
+   "n_leading": 7,
+   "n_scorable": 7,
+   "interictal_h": 14.372777777777777,
+   "preictal_h": 2.838888888888889,
+   "seizures_per_day": 4.142806258048607,
+   "included": true,
+   "reasons": [],
+   "n_blocks": 7,
+   "n_folds": 8,
+   "leakage_check": "passed (8 folds)",
+   "n_train_windows": 61943,
+   "n_eval_windows": 72993,
+   "median_train_windows": 43761.0,
+   "median_val_windows": 15554.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb02",
+   "n_files": 36,
+   "recorded_h": 35.26638888888889,
+   "usable_h": 35.26638888888889,
+   "dropped_files": [],
+   "n_seizures": 3,
+   "n_leading": 3,
+   "n_scorable": 3,
+   "interictal_h": 26.04388888888889,
+   "preictal_h": 1.2494444444444444,
+   "seizures_per_day": 2.041603982388015,
+   "included": true,
+   "reasons": [],
+   "n_blocks": 3,
+   "n_folds": 4,
+   "leakage_check": "passed (4 folds)",
+   "n_train_windows": 98229,
+   "n_eval_windows": 63479,
+   "median_train_windows": 36392.0,
+   "median_val_windows": 13130.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb03",
+   "n_files": 38,
+   "recorded_h": 38.001666666666665,
+   "usable_h": 38.001666666666665,
+   "dropped_files": [],
+   "n_seizures": 7,
+   "n_leading": 7,
+   "n_scorable": 6,
+   "interictal_h": 27.394444444444446,
+   "preictal_h": 2.4755555555555557,
+   "seizures_per_day": 4.420858734266041,
+   "included": true,
+   "reasons": [],
+   "n_blocks": 6,
+   "n_folds": 7,
+   "leakage_check": "passed (7 folds)",
+   "n_train_windows": 107498,
+   "n_eval_windows": 68403,
+   "median_train_windows": 74799.0,
+   "median_val_windows": 26497.5,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": [
+    "file names are not in time order; placed by header start: chb03_25.edf, chb03_24.edf"
+   ]
+  },
+  {
+   "case": "chb04",
+   "n_files": 42,
+   "recorded_h": 156.065,
+   "usable_h": 156.065,
+   "dropped_files": [],
+   "n_seizures": 4,
+   "n_leading": 4,
+   "n_scorable": 4,
+   "interictal_h": 131.85222222222222,
+   "preictal_h": 1.6327777777777779,
+   "seizures_per_day": 0.6151283119213148,
+   "included": true,
+   "reasons": [],
+   "n_blocks": 4,
+   "n_folds": 5,
+   "leakage_check": "passed (5 folds)",
+   "n_train_windows": 480512,
+   "n_eval_windows": 280914,
+   "median_train_windows": 272144.0,
+   "median_val_windows": 90939.5,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb05",
+   "n_files": 39,
+   "recorded_h": 39.00277777777778,
+   "usable_h": 39.00277777777778,
+   "dropped_files": [],
+   "n_seizures": 5,
+   "n_leading": 5,
+   "n_scorable": 5,
+   "interictal_h": 14.449444444444444,
+   "preictal_h": 2.077777777777778,
+   "seizures_per_day": 3.076703938465921,
+   "included": true,
+   "reasons": [],
+   "n_blocks": 5,
+   "n_folds": 6,
+   "leakage_check": "passed (6 folds)",
+   "n_train_windows": 59483,
+   "n_eval_windows": 70205,
+   "median_train_windows": 42508.0,
+   "median_val_windows": 14387.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb06",
+   "n_files": 18,
+   "recorded_h": 66.735,
+   "usable_h": 66.735,
+   "dropped_files": [],
+   "n_seizures": 10,
+   "n_leading": 10,
+   "n_scorable": 10,
+   "interictal_h": 24.796666666666667,
+   "preictal_h": 4.136666666666667,
+   "seizures_per_day": 3.596313778377163,
+   "included": true,
+   "reasons": [],
+   "n_blocks": 10,
+   "n_folds": 11,
+   "leakage_check": "passed (11 folds)",
+   "n_train_windows": 104151,
+   "n_eval_windows": 120122,
+   "median_train_windows": 74735.0,
+   "median_val_windows": 26410.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb07",
+   "n_files": 19,
+   "recorded_h": 67.05222222222223,
+   "usable_h": 67.05222222222223,
+   "dropped_files": [],
+   "n_seizures": 3,
+   "n_leading": 3,
+   "n_scorable": 3,
+   "interictal_h": 51.32055555555556,
+   "preictal_h": 1.2494444444444444,
+   "seizures_per_day": 1.0737899149916317,
+   "included": true,
+   "reasons": [],
+   "n_blocks": 3,
+   "n_folds": 4,
+   "leakage_check": "passed (4 folds)",
+   "n_train_windows": 189237,
+   "n_eval_windows": 120693,
+   "median_train_windows": 118670.0,
+   "median_val_windows": 40556.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb08",
+   "n_files": 20,
+   "recorded_h": 20.00638888888889,
+   "usable_h": 20.00638888888889,
+   "dropped_files": [],
+   "n_seizures": 5,
+   "n_leading": 5,
+   "n_scorable": 5,
+   "interictal_h": 1.0061111111111112,
+   "preictal_h": 2.082222222222222,
+   "seizures_per_day": 5.998083945406329,
+   "included": false,
+   "reasons": [
+    "1.01 interictal hours, fewer than 3"
+   ],
+   "n_blocks": 5,
+   "n_folds": 0,
+   "leakage_check": "not applicable (case not included)",
+   "n_train_windows": 11117,
+   "n_eval_windows": 36011,
+   "median_train_windows": 0.0,
+   "median_val_windows": 0.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb09",
+   "n_files": 19,
+   "recorded_h": 67.87166666666667,
+   "usable_h": 67.87166666666667,
+   "dropped_files": [],
+   "n_seizures": 4,
+   "n_leading": 4,
+   "n_scorable": 4,
+   "interictal_h": 48.586666666666666,
+   "preictal_h": 1.665,
+   "seizures_per_day": 1.4144341035778307,
+   "included": true,
+   "reasons": [],
+   "n_blocks": 4,
+   "n_folds": 5,
+   "leakage_check": "passed (5 folds)",
+   "n_train_windows": 180903,
+   "n_eval_windows": 122165,
+   "median_train_windows": 91725.0,
+   "median_val_windows": 31074.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": [
+    "chb09_08.edf: 'Seizure 1 End Time' closes seizure 2; paired by position"
+   ]
+  },
+  {
+   "case": "chb10",
+   "n_files": 25,
+   "recorded_h": 50.02333333333333,
+   "usable_h": 50.02333333333333,
+   "dropped_files": [],
+   "n_seizures": 7,
+   "n_leading": 7,
+   "n_scorable": 6,
+   "interictal_h": 24.275555555555556,
+   "preictal_h": 2.4983333333333335,
+   "seizures_per_day": 3.3584327313920173,
+   "included": true,
+   "reasons": [],
+   "n_blocks": 6,
+   "n_folds": 7,
+   "leakage_check": "passed (7 folds)",
+   "n_train_windows": 96375,
+   "n_eval_windows": 90041,
+   "median_train_windows": 69762.0,
+   "median_val_windows": 24752.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb11",
+   "n_files": 35,
+   "recorded_h": 34.79361111111111,
+   "usable_h": 34.79361111111111,
+   "dropped_files": [],
+   "n_seizures": 3,
+   "n_leading": 3,
+   "n_scorable": 1,
+   "interictal_h": 31.999444444444446,
+   "preictal_h": 0.4161111111111111,
+   "seizures_per_day": 2.0693454258045456,
+   "included": false,
+   "reasons": [
+    "1 scorable leading seizure(s), fewer than 3"
+   ],
+   "n_blocks": 1,
+   "n_folds": 0,
+   "leakage_check": "not applicable (case not included)",
+   "n_train_windows": 116665,
+   "n_eval_windows": 62628,
+   "median_train_windows": 0.0,
+   "median_val_windows": 0.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb12",
+   "n_files": 24,
+   "recorded_h": 23.694444444444443,
+   "usable_h": 20.68777777777778,
+   "dropped_files": [
+    "chb12_27.edf",
+    "chb12_28.edf",
+    "chb12_29.edf"
+   ],
+   "n_seizures": 40,
+   "n_leading": 11,
+   "n_scorable": 7,
+   "interictal_h": 0.0,
+   "preictal_h": 2.8555555555555556,
+   "seizures_per_day": 40.5158264947245,
+   "included": false,
+   "reasons": [
+    "0.00 interictal hours, fewer than 3",
+    "40.5 seizures per recorded day, more than 10"
+   ],
+   "n_blocks": 7,
+   "n_folds": 0,
+   "leakage_check": "not applicable (case not included)",
+   "n_train_windows": 10278,
+   "n_eval_windows": 37237,
+   "median_train_windows": 0.0,
+   "median_val_windows": 0.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": [
+    "3 file(s) dropped for missing channels: chb12_27.edf (FP1-F7, F7-T7, T7-P7, P7-O1, FP2-F8, F8-T8, T8-P8, P8-O2); chb12_28.edf (FP1-F7, F7-T7, T7-P7, P7-O1, FP2-F8, F8-T8, T8-P8, P8-O2); chb12_29.edf (FP1-F7, F7-T7, T7-P7, P7-O1, FP2-F8, F8-T8, T8-P8, P8-O2)"
+   ]
+  },
+  {
+   "case": "chb13",
+   "n_files": 33,
+   "recorded_h": 33.0,
+   "usable_h": 33.0,
+   "dropped_files": [],
+   "n_seizures": 12,
+   "n_leading": 8,
+   "n_scorable": 5,
+   "interictal_h": 15.11888888888889,
+   "preictal_h": 2.082222222222222,
+   "seizures_per_day": 8.727272727272727,
+   "included": true,
+   "reasons": [],
+   "n_blocks": 5,
+   "n_folds": 6,
+   "leakage_check": "passed (6 folds)",
+   "n_train_windows": 61907,
+   "n_eval_windows": 59400,
+   "median_train_windows": 44118.0,
+   "median_val_windows": 14705.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb14",
+   "n_files": 26,
+   "recorded_h": 26.0,
+   "usable_h": 26.0,
+   "dropped_files": [],
+   "n_seizures": 8,
+   "n_leading": 6,
+   "n_scorable": 6,
+   "interictal_h": 4.712777777777778,
+   "preictal_h": 2.496111111111111,
+   "seizures_per_day": 7.384615384615385,
+   "included": true,
+   "reasons": [],
+   "n_blocks": 6,
+   "n_folds": 7,
+   "leakage_check": "passed (7 folds)",
+   "n_train_windows": 25948,
+   "n_eval_windows": 46800,
+   "median_train_windows": 16808.0,
+   "median_val_windows": 7207.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb15",
+   "n_files": 40,
+   "recorded_h": 40.01,
+   "usable_h": 40.01,
+   "dropped_files": [],
+   "n_seizures": 20,
+   "n_leading": 14,
+   "n_scorable": 9,
+   "interictal_h": 1.5711111111111111,
+   "preictal_h": 3.7355555555555555,
+   "seizures_per_day": 11.997000749812548,
+   "included": false,
+   "reasons": [
+    "1.57 interictal hours, fewer than 3",
+    "12.0 seizures per recorded day, more than 10"
+   ],
+   "n_blocks": 9,
+   "n_folds": 0,
+   "leakage_check": "not applicable (case not included)",
+   "n_train_windows": 19099,
+   "n_eval_windows": 72017,
+   "median_train_windows": 0.0,
+   "median_val_windows": 0.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb16",
+   "n_files": 19,
+   "recorded_h": 19.0,
+   "usable_h": 19.0,
+   "dropped_files": [],
+   "n_seizures": 10,
+   "n_leading": 5,
+   "n_scorable": 5,
+   "interictal_h": 5.643888888888889,
+   "preictal_h": 2.078888888888889,
+   "seizures_per_day": 12.631578947368421,
+   "included": false,
+   "reasons": [
+    "12.6 seizures per recorded day, more than 10"
+   ],
+   "n_blocks": 5,
+   "n_folds": 0,
+   "leakage_check": "not applicable (case not included)",
+   "n_train_windows": 27791,
+   "n_eval_windows": 34200,
+   "median_train_windows": 0.0,
+   "median_val_windows": 0.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb17",
+   "n_files": 21,
+   "recorded_h": 21.006666666666668,
+   "usable_h": 21.006666666666668,
+   "dropped_files": [],
+   "n_seizures": 3,
+   "n_leading": 3,
+   "n_scorable": 3,
+   "interictal_h": 12.803333333333333,
+   "preictal_h": 1.2494444444444444,
+   "seizures_per_day": 3.4274833386226593,
+   "included": true,
+   "reasons": [],
+   "n_blocks": 3,
+   "n_folds": 4,
+   "leakage_check": "passed (4 folds)",
+   "n_train_windows": 50577,
+   "n_eval_windows": 37812,
+   "median_train_windows": 35404.0,
+   "median_val_windows": 12800.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb18",
+   "n_files": 36,
+   "recorded_h": 35.63472222222222,
+   "usable_h": 35.63472222222222,
+   "dropped_files": [],
+   "n_seizures": 6,
+   "n_leading": 5,
+   "n_scorable": 4,
+   "interictal_h": 26.438333333333333,
+   "preictal_h": 1.6655555555555555,
+   "seizures_per_day": 4.041002455470242,
+   "included": true,
+   "reasons": [],
+   "n_blocks": 4,
+   "n_folds": 5,
+   "leakage_check": "passed (5 folds)",
+   "n_train_windows": 101150,
+   "n_eval_windows": 64142,
+   "median_train_windows": 71815.5,
+   "median_val_windows": 24438.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb19",
+   "n_files": 30,
+   "recorded_h": 29.929444444444446,
+   "usable_h": 29.929444444444446,
+   "dropped_files": [],
+   "n_seizures": 3,
+   "n_leading": 3,
+   "n_scorable": 2,
+   "interictal_h": 27.0,
+   "preictal_h": 0.8327777777777777,
+   "seizures_per_day": 2.405657750635754,
+   "included": false,
+   "reasons": [
+    "2 scorable leading seizure(s), fewer than 3"
+   ],
+   "n_blocks": 2,
+   "n_folds": 0,
+   "leakage_check": "not applicable (case not included)",
+   "n_train_windows": 100171,
+   "n_eval_windows": 53873,
+   "median_train_windows": 0.0,
+   "median_val_windows": 0.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb20",
+   "n_files": 29,
+   "recorded_h": 27.601666666666667,
+   "usable_h": 27.601666666666667,
+   "dropped_files": [],
+   "n_seizures": 8,
+   "n_leading": 6,
+   "n_scorable": 5,
+   "interictal_h": 19.069444444444443,
+   "preictal_h": 2.077777777777778,
+   "seizures_per_day": 6.956101684680878,
+   "included": true,
+   "reasons": [],
+   "n_blocks": 5,
+   "n_folds": 6,
+   "leakage_check": "passed (6 folds)",
+   "n_train_windows": 76109,
+   "n_eval_windows": 49682,
+   "median_train_windows": 54821.0,
+   "median_val_windows": 18498.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb21",
+   "n_files": 33,
+   "recorded_h": 32.83027777777778,
+   "usable_h": 32.83027777777778,
+   "dropped_files": [],
+   "n_seizures": 4,
+   "n_leading": 4,
+   "n_scorable": 4,
+   "interictal_h": 23.434444444444445,
+   "preictal_h": 1.6627777777777777,
+   "seizures_per_day": 2.9241299951772164,
+   "included": true,
+   "reasons": [],
+   "n_blocks": 4,
+   "n_folds": 5,
+   "leakage_check": "passed (5 folds)",
+   "n_train_windows": 90328,
+   "n_eval_windows": 59094,
+   "median_train_windows": 53546.0,
+   "median_val_windows": 18179.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb22",
+   "n_files": 31,
+   "recorded_h": 31.003055555555555,
+   "usable_h": 31.003055555555555,
+   "dropped_files": [],
+   "n_seizures": 3,
+   "n_leading": 3,
+   "n_scorable": 2,
+   "interictal_h": 17.060555555555556,
+   "preictal_h": 0.8322222222222222,
+   "seizures_per_day": 2.3223517395238824,
+   "included": false,
+   "reasons": [
+    "2 scorable leading seizure(s), fewer than 3"
+   ],
+   "n_blocks": 2,
+   "n_folds": 0,
+   "leakage_check": "not applicable (case not included)",
+   "n_train_windows": 64399,
+   "n_eval_windows": 55805,
+   "median_train_windows": 0.0,
+   "median_val_windows": 0.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": []
+  },
+  {
+   "case": "chb23",
+   "n_files": 9,
+   "recorded_h": 26.558333333333334,
+   "usable_h": 26.558333333333334,
+   "dropped_files": [],
+   "n_seizures": 7,
+   "n_leading": 5,
+   "n_scorable": 5,
+   "interictal_h": 14.217222222222222,
+   "preictal_h": 2.046111111111111,
+   "seizures_per_day": 6.325698148729212,
+   "included": true,
+   "reasons": [],
+   "n_blocks": 5,
+   "n_folds": 6,
+   "leakage_check": "passed (6 folds)",
+   "n_train_windows": 58545,
+   "n_eval_windows": 47804,
+   "median_train_windows": 42638.0,
+   "median_val_windows": 14263.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 1
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 1
+   },
+   "notes": []
+  },
+  {
+   "case": "chb24",
+   "n_files": 22,
+   "recorded_h": 21.296388888888888,
+   "usable_h": 21.296388888888888,
+   "dropped_files": [],
+   "n_seizures": 16,
+   "n_leading": 13,
+   "n_scorable": 12,
+   "interictal_h": 0.0,
+   "preictal_h": 4.992222222222222,
+   "seizures_per_day": 18.031225951191516,
+   "included": false,
+   "reasons": [
+    "0.00 interictal hours, fewer than 3",
+    "18.0 seizures per recorded day, more than 10"
+   ],
+   "n_blocks": 12,
+   "n_folds": 0,
+   "leakage_check": "not applicable (case not included)",
+   "n_train_windows": 17972,
+   "n_eval_windows": 38333,
+   "median_train_windows": 0.0,
+   "median_val_windows": 0.0,
+   "loso_train_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "loso_val_missing": {
+    "preictal": 0,
+    "interictal": 0
+   },
+   "notes": [
+    "10 file(s) not in the summary have no seizure annotations and are treated as seizure-free: chb24_02.edf, chb24_05.edf, chb24_08.edf, chb24_10.edf, chb24_12.edf, chb24_16.edf, chb24_18.edf, chb24_19.edf, chb24_20.edf, chb24_22.edf",
+    "22 file(s) have no start time in the summary; EDF header starts used unchecked"
+   ]
+  }
+ ],
+ "included": [
+  "chb01",
+  "chb02",
+  "chb03",
+  "chb04",
+  "chb05",
+  "chb06",
+  "chb07",
+  "chb09",
+  "chb10",
+  "chb13",
+  "chb14",
+  "chb17",
+  "chb18",
+  "chb20",
+  "chb21",
+  "chb23"
+ ]
+}
