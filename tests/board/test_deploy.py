@@ -254,9 +254,22 @@ def test_pull_copies_the_results_folder(shell, tmp_path: Path) -> None:
 
 
 def test_make_deploy_refreshes_the_copies_then_pushes(repo_root: Path) -> None:
+    # Run as a top-level make. Under `make test` the environment holds MAKELEVEL and
+    # MAKEFLAGS, and GNU make 4 (CI's Ubuntu) then prints "Entering/Leaving directory"
+    # lines around the commands; macOS's make 3.81 does not.
+    parent = {"MAKEFLAGS", "MFLAGS", "MAKELEVEL"}
+    environ = {k: v for k, v in os.environ.items() if k not in parent}
     done = subprocess.run(
-        ["make", "-n", "deploy", f"BOARD={HOST}", "VECTOR_SETS=vectors/sample"],
+        [
+            "make",
+            "--no-print-directory",
+            "-n",
+            "deploy",
+            f"BOARD={HOST}",
+            "VECTOR_SETS=vectors/sample",
+        ],
         cwd=repo_root,
+        env=environ,
         capture_output=True,
         text=True,
         check=False,
