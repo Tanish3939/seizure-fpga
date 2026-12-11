@@ -232,7 +232,7 @@ Phase 9 started on 2026-12-10, before the gates of Phases 7 and 8 have run (D81)
 - [x] 9.4 Stream replay `board/verify/replay_stream.py`: an int16 test stream from `seizure export-stream`, window by window through the board and through `board/_golden` on the ARM; both series in `results/board/stream_<case>.npz`, identical; then the host's alarm logic (`eval/alarms.py` copied to `_golden`). Done: `seizure export-stream` writes one fold's test block, each touched segment from its start (D88); results are named `stream_<case>_fold<i>`; numba is never imported on the board (D87).
 - [x] 9.5 Host comparison `seizure board-compare`: pulls the board's results and checks alarm times and event metrics against the host golden results exactly. Done: also every vector set, board = ARM, and board = Phase 5's golden scores on every test window; writes `<results>/board/board_compare.json` with the patients covered (D88).
 
-Status on 2026-12-11: every Phase 9 file is written and tested on the Mac against the stand-in (D89); `make test`: 1,151 passed in 153 s, and `make lint` is clean. Nothing has run on a board.
+Status on 2026-12-11: every Phase 9 file is written and tested on the Mac against the stand-in (D89); `make test`: 1,151 passed in 153 s, and `make lint` is clean. CI failed on the push of `e52e1f7`. Its log was not seen. The one Phase 9 test found to behave differently on Linux is the `make -n deploy` dry run: under `make test`, CI's GNU make 4.3 takes it for a sub-make and prints "Entering directory" lines, which macOS's make 3.81 does not. CI passed on `d6c5608`, which runs that make as a top-level make, as the user saw on the repository's Actions page (Claude cannot open the private page). Nothing has run on a board.
 
 Gate checks:
 
