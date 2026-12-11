@@ -481,11 +481,14 @@ def _data(i: Inputs) -> list[str]:
             "(R7).",
         )
         return out
+    dropped = ""
+    if s.get("dropped"):
+        dropped = f" Dropped before the check: {s.len('dropped')} (the last rows)."
     out += [
-        f"Siena: {s.len('patients')} patients built, {s.len('dropped')} dropped, "
-        f"{s.len('included')} included (at least "
+        f"Siena: of {s.len('patients')} patients checked against the inclusion rules, "
+        f"{s.len('included')} were included (at least "
         f"{s.num('int', 'protocol', 'min_scorable_leading_seizures')} "
-        "scorable leading seizure; decisions D91).",
+        f"scorable leading seizure; decision D91).{dropped}",
         "",
     ]
     rows = [
@@ -1001,6 +1004,31 @@ def _limitations(i: Inputs) -> list[str]:
             f"{i.filter.num('int', 'filter', 'notch_hz')} "
             "Hz-notched CHB-MIT data"
         )
+    external = ""
+    if i.siena is not None and i.siena.get("patients") is not None:
+        s = i.siena
+        short = [p for p in s.get("patients") if not p.get("included")]
+        floor = s.get("protocol", "min_interictal_h")
+        why = ""
+        if (
+            short
+            and floor is not None
+            and all(p.get("interictal_h") is not None and p["interictal_h"] < floor for p in short)
+        ):
+            why = (
+                f", each with fewer than {s.num('int', 'protocol', 'min_interictal_h')} "
+                "interictal hours"
+            )
+        tested = (
+            s.num("int", "summary", "base", "n_patients")
+            if s.get("summary", "base", "n_patients") is not None
+            else s.len("included")
+        )
+        external = (
+            f"the external test rests on {tested} patients; "
+            f"{s.count(False, 'patients', '*', 'included')} of the {s.len('patients')} checked "
+            f"missed Phase 1's rules{why}. "
+        )
     items = [
         "Scalp EEG only, from a few bipolar channels.",
         f"A small cohort{cohort}, mostly children, from one hospital.",
@@ -1012,9 +1040,9 @@ def _limitations(i: Inputs) -> list[str]:
         f"Folds that cannot train are skipped (D28{skipped}); stages that cannot train keep the "
         f"previous stage's profile (D62){carried}.",
         "INT8 numbers are the golden integer model's; Brevitas only trained the weights (D57).",
-        "Siena (D91, D93): one scorable leading seizure suffices there; the gaps between its files "
-        f"are lower bounds placed from header times of day{notch}; amplitudes are rescaled to "
-        "CHB-MIT's units.",
+        f"Siena (D91, D93): {external}One scorable leading seizure suffices there; the gaps "
+        f"between its files are lower bounds placed from header times of day{notch}; amplitudes "
+        "are rescaled to CHB-MIT's units.",
         "Power is either Vivado's vectorless estimate or a whole-board meter reading; neither "
         "isolates the accelerator's own energy.",
         "The board and hardware sections stay empty until the cloud session and the board steps "

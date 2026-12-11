@@ -430,7 +430,11 @@ def build(tmp: Path, *, full: bool = True, chosen: str = "v1, 4 channels") -> tu
         {
             **PROV,
             "dataset": {"sha256sums_sha256": "34" * 32},
-            "protocol": {"min_scorable_leading_seizures": 1, "notch_hz": 50.0},
+            "protocol": {
+                "min_scorable_leading_seizures": 1,
+                "min_interictal_h": 3.0,
+                "notch_hz": 50.0,
+            },
             "patients": [
                 {
                     "patient": p,
@@ -443,6 +447,18 @@ def build(tmp: Path, *, full: bool = True, chosen: str = "v1, 4 channels") -> tu
                     "reasons": [],
                 }
                 for p in ("PN01", "PN03")
+            ]
+            + [
+                {
+                    "patient": "PN05",
+                    "recorded_h": 6.0,
+                    "n_seizures": 3,
+                    "n_leading": 3,
+                    "n_scorable": 3,
+                    "interictal_h": 0.0,
+                    "included": False,
+                    "reasons": ["0.00 interictal hours, fewer than 3"],
+                }
             ],
             "dropped": [
                 {"patient": "PN00", "reason": "seizure 3 ends at 19.29.29, outside PN00-3.edf"}
@@ -460,9 +476,9 @@ def build(tmp: Path, *, full: bool = True, chosen: str = "v1, 4 channels") -> tu
                 },
             },
             "summary": {
-                "base": summary("base", rng),
-                "calibA": summary("calibA", rng),
-                "ftB1": summary("ftB1", rng),
+                "base": summary("base", rng, n_patients=2),
+                "calibA": summary("calibA", rng, n_patients=2),
+                "ftB1": summary("ftB1", rng, n_patients=2),
             },
         },
     )
@@ -519,7 +535,7 @@ def test_every_number_comes_from_a_results_file(full) -> None:  # noqa: ANN001
     assert untraced(text, trace, roots) == []
     assert len(trace["numbers"]) > 300
     ops = Counter(r["source"]["op"] for r in trace["numbers"])
-    assert set(ops) == {"value", "len", "sum", "ratio", "text"}, ops
+    assert set(ops) == {"value", "len", "sum", "count", "ratio", "text"}, ops
 
 
 def test_a_typed_or_stale_number_is_caught(full) -> None:  # noqa: ANN001
@@ -545,6 +561,13 @@ def test_the_sections_labels_and_disclaimer(full) -> None:  # noqa: ANN001
     assert "Not yet available" not in text and "not yet run" not in text
     assert (tmp / "reports" / "figures" / "final_personalization_curve.png").stat().st_size > 1000
     assert "development PC, not the board" in text
+    # Siena: how many patients the external test rests on, and why the others were left out.
+    assert "Siena: of 3 patients checked against the inclusion rules, 2 were included" in text
+    assert "Dropped before the check: 1 (the last rows)." in text
+    assert (
+        "the external test rests on 2 patients; 1 of the 3 checked missed Phase 1's rules, "
+        "each with fewer than 3 interictal hours." in text
+    )
     # The energy figures were worked out and saved under the run's results (R12).
     energy = json.loads((tmp / "run" / "energy.json").read_text())
     assert energy["board_measurement"]["targets"]["fpga"]["energy_per_inference_uj"] > 0
