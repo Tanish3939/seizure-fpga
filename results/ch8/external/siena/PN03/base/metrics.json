@@ -1,0 +1,92 @@
+{
+ "config_sha256": "3bc657141f6c12a46ab08e5f7913aa74a9ce6d601a7e6fba39ee20562e69516a",
+ "git_commit": "e71384fa6ecd",
+ "seed": 1234,
+ "generated_utc": "2026-12-11T22:38:20+00:00",
+ "note": "Research demonstrator, not a medical device.",
+ "case": "PN03",
+ "stage": "base",
+ "missing": null,
+ "base_model": "xp_all_chbmit",
+ "input_shift": {
+  "value": 3,
+  "source": "training patients' median"
+ },
+ "threshold": {
+  "value": 3190.6783333333287,
+  "source": "training patients' validation streams",
+  "interictal_h": 119.14333333333333,
+  "false_alarms": 16,
+  "per_case_interictal_h": {
+   "chb01": 3.563888888888889,
+   "chb02": 6.454444444444444,
+   "chb03": 6.791666666666667,
+   "chb04": 32.88944444444444,
+   "chb05": 3.581111111111111,
+   "chb06": 6.181666666666667,
+   "chb07": 12.798333333333334,
+   "chb09": 12.117222222222223,
+   "chb10": 6.043888888888889,
+   "chb13": 3.7444444444444445,
+   "chb14": 1.1694444444444445,
+   "chb17": 3.1755555555555555,
+   "chb18": 6.555,
+   "chb20": 4.723333333333334,
+   "chb21": 5.808333333333334,
+   "chb23": 3.5455555555555556
+  }
+ },
+ "profile": {
+  "path": "results/ch8/external/siena/PN03/base/profile.bin",
+  "profile_id": 503100,
+  "input_shift": 3,
+  "shifts": [
+   9,
+   7,
+   7
+  ],
+  "default_alert_thresh": 3190,
+  "words": 2267,
+  "sha256": "544430bea02749fbaa62f62487545b508d388c645b696fb8079694660c533686"
+ },
+ "evaluations": [
+  {
+   "case": "PN03",
+   "fold": "block_01",
+   "scheme": "base",
+   "test_block": 1,
+   "threshold": 3190.6783333333287,
+   "threshold_source": "training patients' validation streams",
+   "threshold_interictal_h": 119.14333333333333,
+   "threshold_false_alarms": 16,
+   "val_interictal_h": 119.14333333333333,
+   "n_seizures": 1,
+   "n_predicted": 0,
+   "false_alarms": 0,
+   "interictal_h": 5.691666666666666,
+   "fpr_per_h": 0.0,
+   "test_h": 11.26388888888889,
+   "tiw": 0.0,
+   "alarm_times": []
+  }
+ ],
+ "patient": {
+  "case": "PN03",
+  "scheme": "base",
+  "n_folds": 1,
+  "n_seizures": 1,
+  "n_predicted": 0,
+  "sensitivity": 0.0,
+  "false_alarms": 0,
+  "interictal_h": 5.691666666666666,
+  "fpr_per_h": 0.0,
+  "test_h": 11.26388888888889,
+  "tiw": 0.0,
+  "chance_sensitivity": 0.0,
+  "ioc": 0.0,
+  "p_value": 1.0,
+  "significant": false,
+  "window_auc": 0.5926207124384489,
+  "surrogate_p": null
+ }
+}

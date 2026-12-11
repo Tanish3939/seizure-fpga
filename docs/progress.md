@@ -287,7 +287,7 @@ Phase 10 started on 2026-12-11, before the gates of Phases 7–9 have run (D81).
 
   Every number is read from a file in `results/`, and a test checks that each number in the report appears in some results file.
 
-Status on 2026-12-11: every part of Phase 10 that runs on the Mac is written and tested (D92–D94); `make test`: 1,269 passed in 151 s, and `make lint` is clean. On the clean tree at `60d6764`, `make hls-host` matched all 10 vector sets (1,744,032 checks, 0 mismatches), and the first `make report` traced each of its 1,364 numbers to a results file (`1f8a84b`). CI passed on `1f8a84b`, as the user saw on the repository's Actions page. Nothing has run on a board, and Siena has not been evaluated.
+Status on 2026-12-11: every part of Phase 10 that runs on the Mac is written and tested (D92–D94); `make test`: 1,269 passed in 151 s, and `make lint` is clean. On the clean tree at `60d6764`, `make hls-host` matched all 10 vector sets (1,744,032 checks, 0 mismatches), and the first `make report` traced each of its 1,364 numbers to a results file (`1f8a84b`). CI passed on `1f8a84b`, as the user saw on the repository's Actions page. Nothing has run on a board. Siena ran once, from `frozen-v1` on `e71384f`: 2 of its 14 patients met the inclusion rules, and neither beat chance at any stage.
 
 Gate checks:
 
@@ -296,6 +296,6 @@ Gate checks:
 - [ ] `make -C cpu_baseline test` on the board: exact on the vectors
 - [ ] `python -m board.benchmark` on the board writes every metric
 - [ ] Vivado's `power.rpt` from the cloud session; HUMAN: the power meter's readings in `results/board/power_manual.json`
-- [ ] `git tag frozen-v1`, then `seizure external-test` once, on a clean tree
+- [x] `git tag frozen-v1`, then `seizure external-test` once, on a clean tree (2026-12-11: the tag is on `e71384f`, and the run took 34 min. Of 14 patients, PN00 was dropped and 2 were included, PN03 and PN14; 0 of 2 were above chance at p < 0.05 at base, calibA and ftB1)
 - [ ] `make report` runs from the results with no manual steps, labels both energy sources, and traces every number
 - [ ] `make test` passes
