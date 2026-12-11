@@ -287,6 +287,8 @@ Phase 10 started on 2026-12-11, before the gates of Phases 7–9 have run (D81).
 
   Every number is read from a file in `results/`, and a test checks that each number in the report appears in some results file.
 
+Status on 2026-12-11: every part of Phase 10 that runs on the Mac is written and tested (D92–D94); `make test`: 1,269 passed in 151 s, and `make lint` is clean. On the clean tree at `60d6764`, `make hls-host` matched all 10 vector sets (1,744,032 checks, 0 mismatches), and the first `make report` traced each of its 1,364 numbers to a results file (`1f8a84b`). CI passed on `1f8a84b`, as the user saw on the repository's Actions page. Nothing has run on a board, and Siena has not been evaluated.
+
 Gate checks:
 
 - [x] HUMAN: read and accept the Siena licence on PhysioNet (2026-12-11, D91)
