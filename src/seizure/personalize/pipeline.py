@@ -126,6 +126,7 @@ __all__ = [
     "RESULTS_DIR",
     "BaseTask",
     "PersonalizeError",
+    "StagePlan",
     "base_dir",
     "base_tasks",
     "calibration_rows",
@@ -140,6 +141,7 @@ __all__ = [
     "run_patient",
     "run_personalize",
     "run_ps",
+    "run_stages",
     "stage_dir",
     "stage_names",
     "stage_seeds",
@@ -459,16 +461,20 @@ def pooled_threshold(parts: Sequence[StreamPart], cfg: Config) -> ThresholdChoic
 # ------------------------------------------------------------------------ evaluation
 
 
-def _test_rows(data: CaseData, cfg: Config) -> list[tuple[Block, np.ndarray]]:
-    """Each test block of P (K…N-1) with its settled evaluation-stream rows."""
-    k = test_block_index(cfg)
+def _test_rows(
+    data: CaseData, cfg: Config, k: int | None = None, after_s: float = 0.0
+) -> list[tuple[Block, np.ndarray]]:
+    """Each test block of P (K…N-1) with its settled evaluation-stream rows; ``k`` and
+    ``after_s`` (rows starting earlier are left out) are a :class:`StagePlan`'s."""
+    k = test_block_index(cfg) if k is None else k
     if len(data.blocks) <= k:
         raise PersonalizeError(
             f"{data.case}: {len(data.blocks)} scorable leading seizures leave no test block "
             f"after seizure {k}"
         )
     es = data.eval_stream
-    return [(b, np.flatnonzero((es["block_id"] == b.id) & es["settled"])) for b in data.blocks[k:]]
+    keep = es["settled"] & (es["t_start"] >= after_s)
+    return [(b, np.flatnonzero((es["block_id"] == b.id) & keep)) for b in data.blocks[k:]]
 
 
 def _evaluate(
@@ -619,11 +625,12 @@ def _export_summary(export: Export) -> dict[str, Any]:
 # ------------------------------------------------------------------------ base models
 
 
-def run_base(task: BaseTask, cfg: Config) -> dict[str, Any]:
+def run_base(task: BaseTask, cfg: Config, out: Path | None = None) -> dict[str, Any]:
     """Train (or reload) one cross-patient base model; export its profile template and
-    choose its threshold on the training patients' validation streams."""
+    choose its threshold on the training patients' validation streams. It is saved in
+    ``out``, by default :func:`base_dir` (the external test keeps its own, Task 10.4)."""
     began = time.monotonic()
-    out = base_dir(cfg, task.name)
+    out = base_dir(cfg, task.name) if out is None else Path(out)
     meta = provenance(cfg)
     done = _load_done(out, meta)
     if done is not None and (out / "model.pt").is_file():
@@ -767,8 +774,10 @@ def run_base(task: BaseTask, cfg: Config) -> dict[str, Any]:
     return metrics
 
 
-def _load_base(cfg: Config, task_name: str) -> tuple[SeizureNet1D, Profile, dict[str, Any]]:
-    out = base_dir(cfg, task_name)
+def _load_base(
+    cfg: Config, task_name: str, out: Path | None = None
+) -> tuple[SeizureNet1D, Profile, dict[str, Any]]:
+    out = base_dir(cfg, task_name) if out is None else Path(out)
     meta = provenance(cfg)
     metrics = _load_done(out, meta)
     if metrics is None:
@@ -781,6 +790,23 @@ def _load_base(cfg: Config, task_name: str) -> tuple[SeizureNet1D, Profile, dict
 
 
 # ------------------------------------------------------------- one patient: base, A, B
+
+
+@dataclass(frozen=True)
+class StagePlan:
+    """What :func:`run_stages` does for one patient: Phase 6's plan (:func:`run_patient`)
+    or the external test's (Task 10.4)."""
+
+    ft_after: tuple[int, ...]  # one fine-tuning stage ftB<k> per k
+    test_k: int  # the first test block
+    out_dir: Path  # each stage writes <out_dir>/<stage>/{profile.bin, metrics.json}
+    profile_ids: dict[str, int]  # by stage
+    base_name: str
+    test_after_s: float = 0.0  # test windows must also start at or after this time
+
+    @property
+    def stages(self) -> tuple[str, ...]:
+        return ("base", "calibA", *(ft_stage(k) for k in self.ft_after))
 
 
 @dataclass
@@ -800,12 +826,31 @@ def run_patient(case: str, base_name: str, cfg: Config) -> list[dict[str, Any]]:
     done = [_load_done(stage_dir(cfg, case, s), meta) for s in names]
     if all(d is not None for d in done):
         return [{**d, "resumed": True} for d in done if d is not None]
+    plan = StagePlan(
+        ft_after=tuple(cfg.personalize.ft_after_seizures),
+        test_k=test_block_index(cfg),
+        out_dir=run_dir(cfg) / case,
+        profile_ids={s: profile_id_for(case, s, cfg) for s in names},
+        base_name=base_name,
+    )
+    return run_stages(case, CaseData(case, cfg), _load_base(cfg, base_name), plan, cfg)
+
+
+def run_stages(
+    case: str,
+    data: CaseData,
+    base: tuple[SeizureNet1D, Profile, dict[str, Any]],
+    plan: StagePlan,
+    cfg: Config,
+) -> list[dict[str, Any]]:
+    """The stages of ``plan`` on one patient's ``data``, starting from ``base`` (a model,
+    its profile and metrics, as :func:`run_base` saves them); their metrics."""
+    meta = provenance(cfg)
     began = time.monotonic()
-    data = CaseData(case, cfg)
-    tests = _test_rows(data, cfg)
+    tests = _test_rows(data, cfg, plan.test_k, plan.test_after_s)
     test_rows = np.concatenate([rows for _, rows in tests])
-    k_test = test_block_index(cfg)
-    first_test = data.blocks[k_test]
+    first_test = data.blocks[plan.test_k]
+    test_start_s = max(first_test.start_s, plan.test_after_s)
     buffer_s = cfg.splits.boundary_buffer_min * 60.0
     coeffs = profile_coeffs(cfg)
     es = data.eval_stream
@@ -820,7 +865,7 @@ def run_patient(case: str, base_name: str, cfg: Config) -> list[dict[str, Any]]:
     ) -> _Stage:
         final = replace(
             profile,
-            profile_id=profile_id_for(case, stage, cfg),
+            profile_id=plan.profile_ids[stage],
             default_alert_thresh=alert_threshold(threshold["value"]),
         )
         evals, patient = _evaluate(
@@ -835,7 +880,7 @@ def run_patient(case: str, base_name: str, cfg: Config) -> list[dict[str, Any]]:
             int(threshold.get("false_alarms", threshold.get("alarms", 0))),
             cfg,
         )
-        folder = stage_dir(cfg, case, stage)
+        folder = plan.out_dir / stage
         info = _write_profile(final, folder / "profile.bin")
         metrics = _stage_metrics(meta, case, stage, info, threshold, evals, patient, **extra)
         write_results(folder / "metrics.json", metrics)
@@ -843,13 +888,13 @@ def run_patient(case: str, base_name: str, cfg: Config) -> list[dict[str, Any]]:
         return _Stage(stage, final, threshold, test_scores)
 
     # Base: nothing from P.
-    base_model, base_profile, base_metrics = _load_base(cfg, base_name)
+    base_model, base_profile, base_metrics = base
     previous = finish(
         "base",
         base_profile,
         dict(base_metrics["threshold"]),
         golden_scores(base_profile, data, test_rows),
-        base_model=base_name,
+        base_model=plan.base_name,
         input_shift={"value": base_profile.input_shift, "source": "training patients' median"},
     )
 
@@ -857,10 +902,10 @@ def run_patient(case: str, base_name: str, cfg: Config) -> list[dict[str, Any]]:
     seeds = stage_seeds(cfg, case, "calibA")
     with _training(seeds):
         calib_rows = calibration_rows(es, _window_count(cfg.personalize.calib_minutes, cfg))
-        if es["t_end"][calib_rows[-1]] > first_test.start_s - buffer_s:
+        if es["t_end"][calib_rows[-1]] > test_start_s - buffer_s:
             raise PersonalizeError(
                 f"{case}: the calibration period ends at {es['t_end'][calib_rows[-1]]:.0f} s, "
-                f"inside the buffer before the first test block ({first_test.start_s:.0f} s)"
+                f"inside the buffer before the first test window ({test_start_s:.0f} s)"
             )
         shift_a, p999 = covered_shift(data, es, calib_rows, cfg)
         calib = X8Batches(x8_windows(data, es, calib_rows, shift_a))
@@ -877,7 +922,7 @@ def run_patient(case: str, base_name: str, cfg: Config) -> list[dict[str, Any]]:
         quant_a = ptq_model(model_a, calib)
         export_a = export_profile(
             quant_a,
-            profile_id=profile_id_for(case, "calibA", cfg),
+            profile_id=plan.profile_ids["calibA"],
             input_shift=shift_a,
             filter_coeffs=coeffs,
             default_alert_thresh=0,
@@ -912,7 +957,7 @@ def run_patient(case: str, base_name: str, cfg: Config) -> list[dict[str, Any]]:
 
     # Stages B: fine-tuning on the labelled blocks 0…k-1.
     tw = data.train_windows
-    for k in cfg.personalize.ft_after_seizures:
+    for k in plan.ft_after:
         stage = ft_stage(k)
         rows = np.flatnonzero(
             select_windows(tw, range(k), first_test, buffer_s) & (tw["label"] >= 0)
@@ -963,7 +1008,7 @@ def run_patient(case: str, base_name: str, cfg: Config) -> list[dict[str, Any]]:
                 cfg,
                 seeds=seeds,
                 qat_seeds=stage_seeds(cfg, case, stage + "/qat"),
-                profile_id=profile_id_for(case, stage, cfg),
+                profile_id=plan.profile_ids[stage],
                 input_shift=shift_a,
                 filter_coeffs=coeffs,
                 log_prefix=f"{case} {stage}: ",

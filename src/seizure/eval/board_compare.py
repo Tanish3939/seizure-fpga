@@ -1,7 +1,8 @@
 """The board's results against the host's (SPEC.md, Task 9.5): ``seizure board-compare``.
 
-1. With ``--board``, pulls ``<deploy_dir>/results/board/`` from the board into
-   ``<results>/board/`` with ``hw/scripts/deploy.sh pull`` (SSH keys only).
+1. With ``--board``, pulls ``<deploy_dir>/results/`` from the board into ``<results>/``
+   with ``hw/scripts/deploy.sh pull`` (SSH keys only): ``results/board/`` and, from Phase
+   10, ``results/board_bench.csv``. The pull adds and updates files, never deletes.
 2. Vector sets: every ``verify_<set>.json`` must report every comparison exact (Task 9.3).
 3. Streams: for every ``stream_<stem>.json`` and ``.npz`` from the board, with the stream's
    export record (``<processed>/streams/<stem>.json``):
@@ -56,9 +57,9 @@ def board_results_dir(cfg: Config) -> Path:
 
 
 def pull(cfg: Config, board: str, local: Path) -> None:
-    """Copy the board's ``results/board/`` into ``local``."""
+    """Copy the board's ``results/`` folder into ``local`` (``<results>``)."""
     target = f"{cfg.board.user}@{board}"
-    remote = f"{cfg.board.deploy_dir.rstrip('/')}/results/board"
+    remote = f"{cfg.board.deploy_dir.rstrip('/')}/results"
     done = subprocess.run(["bash", str(DEPLOY_SH), "pull", target, remote, str(local)], check=False)
     if done.returncode != 0:
         raise BoardCompareError(f"pulling {target}:{remote} failed (exit {done.returncode})")
@@ -205,8 +206,9 @@ def run_compare(
     """Pull (with ``board``), compare everything, write ``board_compare.json``."""
     local = board_results_dir(cfg) if results is None else results
     if board:
-        local.mkdir(parents=True, exist_ok=True)
-        pull(cfg, board, local)
+        everything = Path(cfg.paths.results)
+        everything.mkdir(parents=True, exist_ok=True)
+        pull(cfg, board, everything)
     exports = streams_dir(cfg) if export_dir is None else export_dir
     vectors = []
     for path in sorted(local.glob("verify_*.json")):

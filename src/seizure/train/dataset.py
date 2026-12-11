@@ -86,7 +86,9 @@ class CaseData:
     folds of the same case share the operating system's page cache.
     """
 
-    def __init__(self, case: str, cfg: Config) -> None:
+    def __init__(self, case: str, cfg: Config, shifts: dict[str, int] | None = None) -> None:
+        """``shifts`` gives the folds' input shifts instead of Phase 3's results file: an
+        external test's patients have no folds (Task 10.4)."""
         interim = Path(cfg.paths.interim) / case
         processed = Path(cfg.paths.processed) / case
         self.case = case
@@ -101,7 +103,7 @@ class CaseData:
         blocks, folds, _ = load_folds(processed / "folds.json")
         self.blocks: list[Block] = blocks
         self.folds: list[Fold] = folds
-        self.shifts = fold_input_shifts(cfg, case)
+        self.shifts = fold_input_shifts(cfg, case) if shifts is None else dict(shifts)
         missing = [f.name for f in folds if f.name not in self.shifts]
         if missing:
             raise DatasetError(f"{case}: no input shift for fold(s) {missing}")

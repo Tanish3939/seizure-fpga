@@ -13,8 +13,8 @@ import pytest
 
 from seizure import deploy
 from seizure.cli import EXIT_FAILED, main
-from seizure.config import config_hash, load_config
-from seizure.deploy import OVERLAY_FILES, DeployError, write_manifest
+from seizure.config import config_hash, config_to_dict, load_config
+from seizure.deploy import CPU_BASELINE_FILES, OVERLAY_FILES, DeployError, write_manifest
 
 HOST = "192.168.2.99"
 TARGET = f"xilinx@{HOST}"
@@ -24,7 +24,7 @@ SSH = "-o BatchMode=yes -o ConnectTimeout=10"
 
 @pytest.fixture
 def tree(tmp_path: Path) -> Path:
-    """What a repository deploys: board/, the overlay and two vector sets."""
+    """What a repository deploys: board/, the overlay, the C baseline and two vector sets."""
     root = tmp_path / "repo"
     (root / "board" / "driver").mkdir(parents=True)
     (root / "board" / "driver" / "seizure_accel.py").write_text("# driver\n")
@@ -32,6 +32,9 @@ def tree(tmp_path: Path) -> Path:
     build.mkdir(parents=True)
     for name in OVERLAY_FILES:
         (build / name).write_bytes(name.encode())
+    for name in CPU_BASELINE_FILES:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(f"/* {name} */\n")
     for name in ("sample", "chb06"):
         d = root / "vectors" / name
         d.mkdir(parents=True)
@@ -77,6 +80,7 @@ def test_manifest_lists_everything_with_its_remote_path(
     assert items == {
         "board": str((tree / "board").resolve()),
         **{f"overlay/{n}": str((build / n).resolve()) for n in OVERLAY_FILES},
+        **{n: str((tree / n).resolve()) for n in CPU_BASELINE_FILES},
         "vectors/chb06": str((tree / "vectors" / "chb06").resolve()),
         "vectors/sample": str((tree / "vectors" / "sample").resolve()),
         **{
@@ -91,6 +95,8 @@ def test_manifest_lists_everything_with_its_remote_path(
     assert info["config_sha256"] == config_hash(cfg) and info["seed"] == cfg.seed
     assert info["target"] == TARGET and info["deploy_dir"] == DEST
     assert set(info["overlay"]) == set(OVERLAY_FILES)
+    assert set(info["cpu_baseline"]) == set(CPU_BASELINE_FILES)
+    assert info["config"] == config_to_dict(cfg)  # the board reads settings here (R11)
     assert [s["name"] for s in info["vector_sets"]] == ["chb06", "sample"]
     assert info["streams"] == [{"stem": "chb06_fold0", "samples_sha256": "ab" * 32}]
     assert info["profiles"][0]["file"] == "chb06_fold1.bin"
@@ -111,6 +117,9 @@ def test_manifest_refuses(cfg, tree: Path, stream: Path, tmp_path: Path) -> None
     stream.with_suffix(".bin").unlink()
     with pytest.raises(DeployError, match="lacks"):
         write_manifest(cfg, out, streams=[stream], root=tree)
+    (tree / "cpu_baseline" / "cnn_int.c").unlink()
+    with pytest.raises(DeployError, match="no C baseline"):
+        write_manifest(cfg, out, streams=[], root=tree)
     (tree / "hw" / "build" / "seizure_accel.json").unlink()
     with pytest.raises(DeployError, match="no overlay"):
         write_manifest(cfg, out, streams=[], root=tree)
@@ -179,7 +188,13 @@ def test_push_uses_rsync_and_replaces_folders(shell, manifest: Path, tree: Path)
     assert calls[0] == f"ssh {SSH} {TARGET} true"  # the key login, before anything else
     assert calls[1].startswith(f"ssh {SSH} {TARGET} mkdir -p ")
     made = set(calls[1].split("mkdir -p ")[1].split())
-    assert made == {f"{DEST}/.", f"{DEST}/overlay", f"{DEST}/vectors"}
+    assert made == {
+        f"{DEST}/.",
+        f"{DEST}/overlay",
+        f"{DEST}/cpu_baseline",
+        f"{DEST}/hw/hls/include",
+        f"{DEST}/vectors",
+    }
     assert calls[2] == f"ssh {SSH} {TARGET} command -v rsync"
     board = tree / "board"
     assert (
@@ -188,7 +203,10 @@ def test_push_uses_rsync_and_replaces_folders(shell, manifest: Path, tree: Path)
     ) in calls
     bit = (tree / "hw" / "build" / "seizure_accel.bit").resolve()
     assert f"rsync -a -e ssh {SSH} {bit} {TARGET}:{DEST}/overlay/seizure_accel.bit" in calls
-    assert len([c for c in calls if c.startswith("rsync")]) == 7  # board, 3 overlay, 2 sets, info
+    header = (tree / "hw" / "hls" / "include" / "accel_params.h").resolve()
+    assert f"rsync -a -e ssh {SSH} {header} {TARGET}:{DEST}/hw/hls/include/accel_params.h" in calls
+    # board, 3 overlay files, 3 C baseline files, 2 sets, deploy_info.json
+    assert len([c for c in calls if c.startswith("rsync")]) == 10
     assert "with rsync" in done.stderr
 
 
@@ -218,7 +236,7 @@ def test_dry_run_prints_and_runs_nothing(shell, manifest: Path) -> None:
     assert calls == []
     printed = done.stdout.splitlines()
     assert printed[0].startswith("ssh -o BatchMode=yes")
-    assert sum(line.startswith("rsync -a") for line in printed) == 7
+    assert sum(line.startswith("rsync -a") for line in printed) == 10
 
 
 @pytest.mark.parametrize(

@@ -48,11 +48,9 @@ DEFAULT_TRAIN_RUNS = (
 
 Handler = Callable[[Config, argparse.Namespace], int]
 
-#: Sub-commands still to be built: name -> (phase that builds it, help text).
-STUBS: dict[str, tuple[int, str]] = {
-    "report": (10, "regenerate every report from results files"),
-    "external-test": (10, "run the one-time Siena external test (R7)"),
-}
+#: Sub-commands still to be built: name -> (phase that builds it, help text). Phase 10
+#: built the last one; a stub added later exits with EXIT_NOT_IMPLEMENTED.
+STUBS: dict[str, tuple[int, str]] = {}
 
 
 def _cmd_config(cfg: Config, args: argparse.Namespace) -> int:
@@ -62,10 +60,12 @@ def _cmd_config(cfg: Config, args: argparse.Namespace) -> int:
 
 
 def _case_list(text: str) -> tuple[str, ...]:
-    """Parse ``--cases chb01,chb02``."""
+    """Parse ``--cases chb01,chb02`` (Siena's patients are ``PN01``, ``PN03``, ...)."""
     cases = tuple(part.strip() for part in text.split(",") if part.strip())
-    if not cases or any(not re.fullmatch(r"chb\d{2}", case) for case in cases):
-        raise argparse.ArgumentTypeError(f"expected a list like chb01,chb02, got {text!r}")
+    if not cases or any(not re.fullmatch(r"chb\d{2}|PN\d{2}", case) for case in cases):
+        raise argparse.ArgumentTypeError(
+            f"expected a list like chb01,chb02 (or PN01,PN03 for Siena), got {text!r}"
+        )
     return cases
 
 
@@ -88,18 +88,17 @@ def _selected_cases(cfg: Config, args: argparse.Namespace) -> tuple[str, ...] | 
 
 
 def _cmd_download(cfg: Config, args: argparse.Namespace) -> int:
-    from seizure.data.download import CHBMIT_URL, DownloadError, mirror
+    from seizure.data import download
 
-    if cfg.data.dataset != "chbmit":
-        print(
-            "seizure download: only CHB-MIT is mirrored here; Siena comes in Phase 10.",
-            file=sys.stderr,
-        )
-        return EXIT_BAD_CONFIG
-    dest = Path(cfg.paths.raw_chbmit)
+    # data.dataset picks the release: CHB-MIT (Task 1.1), or Siena for Task 10.4 with
+    # --set data.dataset=siena (make siena-data).
+    if cfg.data.dataset == "siena":
+        url, dest = download.SIENA_URL, Path(cfg.paths.raw_siena)
+    else:
+        url, dest = download.CHBMIT_URL, Path(cfg.paths.raw_chbmit)
     try:
-        result = mirror(CHBMIT_URL, dest, _selected_cases(cfg, args), jobs=args.jobs)
-    except DownloadError as exc:
+        result = download.mirror(url, dest, _selected_cases(cfg, args), jobs=args.jobs)
+    except download.DownloadError as exc:
         print(f"seizure download: {exc}", file=sys.stderr)
         return EXIT_FAILED
     print(
@@ -367,6 +366,62 @@ def _cmd_board_compare(cfg: Config, args: argparse.Namespace) -> int:
     return 0 if record["passed"] else EXIT_FAILED
 
 
+def _cmd_bench_host(cfg: Config, args: argparse.Namespace) -> int:
+    from seizure.bench_host import run_bench_host
+
+    record = run_bench_host(cfg, windows=args.windows, warmup=args.warmup)
+    for run in record["runs"]:
+        cpu = run["cpu_us"]
+        print(
+            f"FP32, {run['n_channels']} channels ({run['model']}): CPU time per window "
+            f"median {cpu['median']:.1f} µs, p95 {cpu['p95']:.1f} µs, p99 {cpu['p99']:.1f} µs"
+        )
+    print(f"on {record['machine']['cpu']}, the development PC, not the board")
+    return 0
+
+
+def _cmd_external_test(cfg: Config, args: argparse.Namespace) -> int:
+    from seizure.external import ExternalError, check_frozen, run_external_test
+
+    try:
+        frozen = check_frozen()
+        results = run_external_test(cfg, frozen_commit=frozen)
+    except ExternalError as exc:
+        print(f"seizure external-test: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    print(
+        f"Siena: {len(results['patients']) + len(results['dropped'])} patients, "
+        f"{len(results['dropped'])} dropped, {len(results['included'])} included, "
+        f"{len(results['results'])} evaluated"
+    )
+    for stage, found in results["summary"].items():
+        if found:
+            print(
+                f"  {stage}: {found['n_significant']} of {found['n_patients']} patients above "
+                f"chance at p < {found['alpha']:g}"
+            )
+    return 0
+
+
+def _cmd_report(cfg: Config, args: argparse.Namespace) -> int:
+    from seizure.energy import EnergyError
+    from seizure.final_report import ReportError, regenerate_phase_reports, run_final_report
+
+    try:
+        project = load_config(args.project_config)
+        done = run_final_report(cfg, project, args.out, config_name=args.config)
+    except (ReportError, EnergyError) as exc:
+        print(f"seizure report: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    print(
+        f"wrote {done['report']} and its trace: {done['numbers']} numbers from "
+        f"{len(done['files'])} results files"
+    )
+    for name, status in regenerate_phase_reports(cfg, project, args.out.parent).items():
+        print(f"  {name}: {status}")
+    return 0
+
+
 def _stub(name: str, phase: int) -> Handler:
     def handler(cfg: Config, args: argparse.Namespace) -> int:
         print(
@@ -568,7 +623,38 @@ def build_parser() -> argparse.ArgumentParser:
         "--streams", type=Path, default=None, help="exported streams (default: <processed>/streams)"
     )
     compare_cmd.set_defaults(handler=_cmd_board_compare)
+    bench_cmd = sub.add_parser(
+        "bench-host",
+        parents=[common],
+        help="time the FP32 model per window on this PC, for reference [Phase 10]",
+    )
+    bench_cmd.add_argument("--windows", type=int, default=1000, help="timed windows (default 1000)")
+    bench_cmd.add_argument("--warmup", type=int, default=50, help="warm-up windows (default 50)")
+    bench_cmd.set_defaults(handler=_cmd_bench_host)
 
+    external_cmd = sub.add_parser(
+        "external-test",
+        parents=[common],
+        help="run the one Siena external test, from the commit tagged frozen-v1 (R7) [Phase 10]",
+    )
+    external_cmd.set_defaults(handler=_cmd_external_test)
+
+    report_cmd = sub.add_parser(
+        "report",
+        parents=[common],
+        help="write reports/final_report.md from the results files; --config is the chosen "
+        "run's [Phase 10]",
+    )
+    report_cmd.add_argument(
+        "--project-config",
+        default=DEFAULT_CONFIG,
+        help="config whose results folder holds the baseline, the variant choice and the "
+        f"hardware runs (default: {DEFAULT_CONFIG})",
+    )
+    report_cmd.add_argument(
+        "--out", type=Path, default=Path("reports/final_report.md"), help="the report's path"
+    )
+    report_cmd.set_defaults(handler=_cmd_report)
     for name, (phase, text) in STUBS.items():
         stub_cmd = sub.add_parser(name, parents=[common], help=f"{text} [Phase {phase}]")
         stub_cmd.set_defaults(handler=_stub(name, phase))

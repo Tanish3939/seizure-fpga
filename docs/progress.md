@@ -253,3 +253,47 @@ The board steps, at the end (HUMAN where marked). The commands on the board foll
 5. `make deploy BOARD=<ip> CONFIG=configs/experiments/external_ch8.yaml`.
 6. On the board (`ssh xilinx@<ip>`): `sudo -i`, `source /etc/profile.d/pynq_venv.sh`, `cd /home/xilinx/seizure`, then `python3 -m board.verify.run_vectors vectors/*` and `nohup python3 -m board.verify.replay_stream streams/*.npy > replay.log 2>&1 &`. The stream replay may take one to two hours a patient (D88).
 7. On the Mac: `make board-compare BOARD=<ip> CONFIG=configs/experiments/external_ch8.yaml`.
+
+## Phase 10: Benchmarks, external test and final report
+
+Gate: `make report` runs from the results with no manual steps; the C baseline matches the vectors exactly; the benchmarks are complete; Siena has run; the report lists both energy sources with labels; every number in the report is traced to a results file.
+
+Phase 10 started on 2026-12-11, before the gates of Phases 7–9 have run (D81). The parts that run on the Mac are written and tested here. The board benchmark, the power-meter readings and Vivado's power report come at the end, after the cloud session and Phase 9's board steps.
+
+- [x] 10.1 CPU baselines `cpu_baseline/`: `cnn_int.c`, a plain C99 port of the integer golden model (filter + CNN), built on the board with `gcc -O3 -mcpu=cortex-a9 -mfpu=neon`. It reads the same blobs and vectors and MUST match them exactly (`make -C cpu_baseline test` on the board). The NumPy golden model on the ARM (`board/_golden`) is a second baseline. For reference only: the FP32 PyTorch model on the development PC, labelled as a different machine. Done on the Mac: `cnn_int.c` matches every local vector set exactly in CI; `seizure bench-host` times FP32 on the development PC (D92). The board run comes at the end.
+- [x] 10.2 Benchmark script `board/benchmark/bench.py`: for 1, 2, 4 and 8 channels where profiles exist, 1,000 windows after 50 warm-up calls. It reports the median, p95 and p99 of `cycles_compute` and `cycles_total` (in µs at the actual clock), the end-to-end `infer()` wall time, and the C and NumPy CPU times per window on one core. It also reports the profile load time (`load_profile` on the largest blob), the sustained throughput when streaming back to back, and the real-time margin: the window hop divided by the p99 end-to-end time. Done: `python -m board.benchmark`, counts as in D92 (1 skipped under H1; timing-only profiles where no trained one exists); tested on the Mac with stand-ins for the board.
+- [x] 10.3 Energy, from two labelled sources: Vivado's `power.rpt` (PL dynamic power), and the board measured with an inline USB power meter (HUMAN). The meter gives the mean power idle with the bitstream loaded, while streaming the benchmark, and for the CPU baseline. Energy per inference = (P_active − P_idle) × time per window. Report the meter model and its resolution, and that board-level numbers include the whole board. Done: `seizure.energy` and the `power_manual.json` format (D92); `check_impl.py` saves Vivado's power in `hw/impl.json`. The readings themselves are HUMAN steps at the end.
+- [x] 10.4 External test on Siena (`data/siena.py`, `seizure external-test`):
+  - EDF headers give the sampling rate (512 Hz expected) and channel labels;
+  - the bipolar pairs of the config's channels are built from the referential channels, and a patient missing an electrode is dropped and logged;
+  - signals are resampled to 256 Hz with `resample_poly` and scaled to CHB-MIT's int16 units, with the scale factor logged;
+  - seizure times come from the text annotations, with a parser test against two files checked by hand;
+  - the Phase 1 rules apply, and base, calibA and (with ≥ 2 leading seizures) ftB1 are evaluated with the golden integer model;
+  - the report gives results per patient and the share of patients beating chance at p < 0.05;
+  - nothing is tuned on Siena, and it runs once, after `git tag frozen-v1` on a clean tree (R7).
+
+  Done: `data/siena.py`, `seizure external-test` and `make siena-data` (D93), tested on the two hand-checked lists and synthetic patients. Siena itself runs once, after `frozen-v1`.
+- [x] 10.5 Final report (`make report` → `reports/final_report.md` plus `reports/figures/`), in eight sections:
+  1. summary, with the R15 disclaimer;
+  2. data and inclusion;
+  3. methods;
+  4. results: per-patient tables (FP32, INT8, each personalisation stage), the chance tests, the personalisation curve and Siena;
+  5. hardware: resources, timing, latency, throughput, energy and the CPU comparison;
+  6. the bit-exactness chain, with match counts;
+  7. limitations;
+  8. reproduction.
+
+  Done: `seizure report` (D94) writes the report, its trace and its figure, and rewrites the Phase 2, 5 and 6 reports; the trace test passes on synthetic results and on the committed report.
+
+  Every number is read from a file in `results/`, and a test checks that each number in the report appears in some results file.
+
+Gate checks:
+
+- [x] HUMAN: read and accept the Siena licence on PhysioNet (2026-12-11, D91)
+- [x] Siena downloaded to the SU700 drive (2026-12-11: 58 files, 21.80 GB, each checked against `SHA256SUMS.txt`)
+- [ ] `make -C cpu_baseline test` on the board: exact on the vectors
+- [ ] `python -m board.benchmark` on the board writes every metric
+- [ ] Vivado's `power.rpt` from the cloud session; HUMAN: the power meter's readings in `results/board/power_manual.json`
+- [ ] `git tag frozen-v1`, then `seizure external-test` once, on a clean tree
+- [ ] `make report` runs from the results with no manual steps, labels both energy sources, and traces every number
+- [ ] `make test` passes

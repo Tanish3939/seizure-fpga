@@ -1009,12 +1009,64 @@ On 2026-12-10 the user said the board is not set up yet. As with Vivado (D81), P
 - **The tests** cover every mode on the sample vectors, the probe and the overlay checks, timeouts, DMA errors and short answers, and the cache operations. They also cover the vector replay with its negative and swap tests, and the deploy script with stand-in ssh, rsync and scp. One test runs a whole stream on the synthetic dataset: export, replay, then `board-compare`, with a test block that spans two recording segments.
 - **What only the board can show:** the real register map's names, PYNQ's behaviour, DMA timing, and whether 50 ms is enough. As in D78 and D83, the first run on the board may need fixes.
 
+## 2026-12-11
+
+### D90. Phase 10 before the board and the cloud session (O11 in part)
+
+On 2026-12-11 the user started Phase 10. As with Phases 7–9 (D81, D89), the parts that run on the Mac are written and tested now. The C baseline's run on the board, the board benchmark, Vivado's power report and the power-meter readings come at the end, after the cloud session and Phase 9's board steps.
+
+- **Paths are the tasks'**, by the rule the user chose for Phase 9 (D84). The C baseline is `cpu_baseline/cnn_int.c`; the layout's `cnn_int8.c` is not made. The benchmark is `board/benchmark/bench.py`, which `python -m board.benchmark` (the definition of done) also runs.
+- **`channels.selected`** in Task 10.4 is the config's `data.channels`.
+- The benchmark's channel counts, the rest of O11, are settled when Task 10.2 is written.
+
+### D91. Siena: licence, storage, inclusion and test files (user decisions)
+
+On 2026-12-11, before any Siena data was downloaded or seen, the user settled four things:
+
+- **Licence (HUMAN, "before Phase 10").** The user read the Siena Scalp EEG Database page on PhysioNet and accepted its licence, Creative Commons Attribution 4.0. Version 1.0.0, DOI 10.13026/5d4a-j060: 14 patients, 47 seizures, about 128 h at 512 Hz, 20.3 GB unpacked.
+- **Storage.** The data goes to the SU700 drive, `/Volumes/SU700/seizure-fpga-data/raw/siena`, where `configs/experiments/external_*.yaml` already point. This Mac has 10 GiB free.
+- **Which patients are evaluated.** Every patient with at least one leading seizure. Every other Phase 1 rule is unchanged: SPH 5 min and SOP 25 min, the 30 min leading gap, the 4 h interictal margin, the exclusion of windows touching a gap, at least 3 h of interictal data, and at most 10 seizures a day. Each evaluated patient gets base and calibA; ftB1 needs at least 2 leading seizures (Task 10.4). This was fixed before the data was seen, so nothing about it is tuned on Siena (R7).
+- **The parser test** reads two real annotation files, committed under `tests/fixtures/siena/` with a credit note (CC BY 4.0). They are about 1.5 KB of text each. EEG recordings stay out of git (R14).
+
+### D92. Benchmark, C baseline and energy (Tasks 10.1–10.3, O11)
+
+- **Channel counts (O11).** The spec's 1, 2, 4 and 8. H1 allows 2, 4, 6 and 8, so 1 is skipped and the results say why. A count with no trained profile is timed with a timing-only profile made from the trained profile with the most channels: conv1 keeps the weights of its first n input channels and everything else stays. Its scores mean nothing, but every loop has the n-channel shape. `--trained-only` skips such counts instead. Every profile so far has 8 channels, so 2 and 4 are timing-only, and the results label them so.
+- **The protocol lives in the script.** `board/benchmark/bench.py` holds the spec's protocol: the counts, 1,000 timed calls after 50 warm-up calls, and the CPU baselines on core 1 (core 0 takes the OS's interrupts). As with Phase 7's numbers (D74), these are the spec's protocol, not tunable settings, and a new config key would change the config hash. The evaluation hop and the clock come from the config that `make deploy` records in `deploy_info.json`.
+- **What is timed.** `cycles_compute` and `cycles_total`, also in µs at the PL clock PYNQ reports (else `hw.clock_mhz`, labelled so); `infer()` end to end with `perf_counter_ns`; the C baseline and the NumPy golden model per window, each in its own process pinned to core 1 (thread CPU time and wall time); sustained throughput; `load_profile` on the largest blob; and the real-time margin, the hop over the p99 end-to-end time. All three implementations see the same windows, so the sums of their scores must agree, and the results say whether they do.
+- **C baseline** (`cpu_baseline/cnn_int.c`, one C99 file). The golden model's integer filter and CNN, reading the same blobs and vector sets. `test` compares every set (y16, x8, every layer and the score) and can write JSON, `bench` times windows, and `soak` streams for the power meter. Its Makefile builds with `-O3 -mcpu=cortex-a9 -mfpu=neon` on the board and `-O3` elsewhere; CI and the Mac test it on the local vector sets.
+- **FP32 reference** (`seizure bench-host`, Task 10.1). The PyTorch CNN only, one thread, batch 1, on the development PC, labelled "development PC, not the board".
+- **Outputs.** On the board: `results/board_bench.csv` (one row per metric, channel count and statistic), `results/board/board_bench.json` (the same, with every sample) and `results/board/cpu_baseline.json`. `make board-compare` now pulls the board's whole results folder.
+- **Energy** (`seizure.energy`; `make report` writes `<results>/energy.json`). Vivado: PL dynamic power × the median `ip_total` time of the largest trained profile. Board: (mean active − mean idle) × 1 / the median soak rate of that target, with the range from the extreme readings. `power_manual.json` must name the meter and its resolution, with at least 3 readings per target, each over at least 60 s; `numpy` is optional. The two sources are always labelled and never combined.
+
+### D93. Siena: annotations, files, samples and the one test (Task 10.4)
+
+- **Seizure lists are read as written.** A line-by-line reader: each "Seizure n" entry takes the file name and registration times given before it. A field with two times keeps both, and the earliest start and latest end are used. In a file name, the letter O for a zero (`PNO6`) is read as a zero, with a note.
+- **Files are matched by name.** A list's name that names no file (`PN01.edf`, PN11) is matched instead by its registration start time to one file's header start, within 2 s.
+- **The EDF header's start time wins** over the list's registration time where they differ (PN10 seizure 7, PN14 seizure 3); the notes give the difference.
+- **A seizure outside its file drops the patient**, as the spec's risk table says ("Drop the affected patients and list them in the report; never hand-edit annotations"). PN00 is dropped this way: its seizure 3 ends after its file does.
+- **Placing files.** Files go in number order (`PN10-4.5.6` after `PN10-1`). Each starts at the first moment at or after the previous file's end whose time of day matches its header. The header dates are de-identified, so every gap is a lower bound.
+- **Channels.** Labels such as `EEG Fp1` match case-insensitively; the old names T3, T4, T5 and T6 count as T7, T8, P7 and P8. The pairs are the config's `data.channels` (D90). A missing electrode drops the patient.
+- **Samples.** Digital values × each channel's scale give µV. The pair's difference is resampled to 256 Hz with `resample_poly(x, 1, 2)` in float64, divided by CHB-MIT's µV per count (the most common scale among the included cases), rounded half up and clipped to int16. Saturated samples are counted, and the scale factor is logged per file.
+- **Notch.** Siena was recorded in Italy, on 50 Hz mains, so its recordings go through Task 3.1's 50 Hz coefficient set (`SIENA_MAINS_HZ` in `data/siena.py`), and its profiles carry those coefficients like any others. This follows from the recording site, not from the data, so nothing is tuned on Siena (R7). The CHB-MIT models were trained on 60 Hz-notched data; the report lists that as a limitation. It is set before `frozen-v1` and can be changed only before then.
+- **Inclusion.** Phase 1's rules with at least one scorable leading seizure (D91). It is the constant `SIENA_MIN_LEADING`, not a config key, because a new key would change the config hash.
+- **Stages and test windows.** base is one cross-patient model trained on every included CHB-MIT case (`<results>/external/base_model`). calibA adapts it to each patient's first calibration minutes. A patient with at least 2 scorable leading seizures also gets ftB1, fine-tuned on the data up to the first and tested from the next block. With one, base and calibA are tested on every window from the boundary buffer after the calibration period, and that seizure's preictal span must lie in it.
+- **Profile IDs.** 500,000 + 1,000 × the patient's number + 100 + the stage's index (base 0, calibA 1, ftB1 2), clear of CHB-MIT's.
+- **Once only (R7).** `check_frozen` refuses without the tag `frozen-v1`, with any change or untracked file in the tree, or when HEAD is not the tagged commit. A second run is refused once `results.json` exists.
+- **Results.** `<results>/external/siena/results.json` records the CHB-MIT scale, both notches, the Siena config's hash (which the stage metrics carry) and the SHA-256 of the `SHA256SUMS.txt` that every file was checked against.
+
+### D94. The final report and the bit-exactness chain (Task 10.5)
+
+- **Two results folders.** The chosen run's (`results/ch8`, from `--config`) holds the data, models, profiles, vectors, board, energy and Siena results. The project's (`results`, from `--project-config`, default `configs/default.yaml`) holds the Phase 2 baseline, the Phase 4 variant choice and the hardware runs, which use the default config (Phases 7 and 8).
+- **Which config.** `make report CONFIG=configs/experiments/external_ch8.yaml`. A config that is not Phase 4's chosen run is refused.
+- **Tracing.** Every number goes through one class that records its source: a file and key path, a count, sum or ratio of such values, or a text field the number is part of. `reports/final_report.trace.json` lists them. The tests re-read every source and check that the report holds no other number, both on synthetic results and on the committed report. Code, link targets, versions, dates and names such as `chb01` or Phase 5 are not numbers for this check.
+- **Inputs from outside `results/`.** Phase 1's case table is copied from `<processed>/cases.json` to `<results>/data/cases.json`, and the energy figures go to `<results>/energy.json`. Each is rewritten only when more than its timestamp and commit would change.
+- **The chain's records.** `make hls-host`, `hls-csim` and `hls-cosim` save the testbench's output to `hw/build/<step>.log`, and `hw/scripts/record_sim.py` writes `<results>/hw/<step>.json` with the sets, windows, checks and mismatches. The target keeps the simulation's exit status. Until the cloud session, the host build of the IP's C code (D72) stands in for Vitis C simulation, labelled so. `hw/scripts/check_impl.py` writes `<results>/hw/impl.json` for the hardware section and the energy figures.
+- **Which reports `make report` rewrites.** The final report and its figure, and the Phase 2, 5 and 6 reports, which render from results files alone; on 2026-12-11 all three came out byte-identical to the committed ones. Phase 5 and 6's checks read the profile files, which git does not keep, so on a fresh clone those two are skipped with the reason. The Phase 1, 3, 4, 7 and 8 reports need raw data, the filter's caches, Phase 4's four run configs or the Vitis and Vivado outputs, so their own targets rewrite them.
+
 ## Open questions
 
 I found these while transcribing the spec. CLAUDE.md says not to change contracts silently, so nothing here has been changed. Each one is to be raised when its phase starts.
 
-| # | Phase | Question |
-|---|---|---|
-| O11 | 10 | The benchmark covers "1, 2, 4 and 8" channels, but H1 allows 2, 4, 6 and 8. The C baseline file is `cnn_int8.c` in the layout but `cnn_int.c` in Task 10.1. Task 10.4 says `channels.selected`, but the key is `data.channels`. |
+None are open.
 
-Settled on 2026-12-07: O2, the validation set (D14), and then O12, folds that lack a class, which replaced that rule (D26); O3, the Snyder example's tolerance (D27); O13, folds that cannot train (D28); O4, the filter's state bound (D37). Settled on 2026-12-08: O5, the parameter counts (D44); O6, the DEBUG_LAYERS element order (D51). Settled on 2026-12-10: O7, `hw/rtl/` in the layout (D73); O1, the Vivado machine, a rented Google Cloud machine for Phases 7 and 8 in one session (D80, D81); O8, Phase 8's names and the DMA's length register (D82); O9, the board's layout, registers and golden copies (D84, D87); O10, deploying with rsync, else scp (D85).
+Settled on 2026-12-07: O2, the validation set (D14), and then O12, folds that lack a class, which replaced that rule (D26); O3, the Snyder example's tolerance (D27); O13, folds that cannot train (D28); O4, the filter's state bound (D37). Settled on 2026-12-08: O5, the parameter counts (D44); O6, the DEBUG_LAYERS element order (D51). Settled on 2026-12-10: O7, `hw/rtl/` in the layout (D73); O1, the Vivado machine, a rented Google Cloud machine for Phases 7 and 8 in one session (D80, D81); O8, Phase 8's names and the DMA's length register (D82); O9, the board's layout, registers and golden copies (D84, D87); O10, deploying with rsync, else scp (D85). Settled on 2026-12-11: O11, the benchmark's channel counts (D92).

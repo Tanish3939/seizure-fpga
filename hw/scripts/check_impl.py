@@ -17,8 +17,10 @@ Reads what ``make bitstream`` leaves in ``hw/build/out/`` and fails (decisions D
 
 ``reports/power.rpt`` gives Vivado's vectorless power estimate, reported but not gated.
 The script writes ``reports/phase8_impl.md``, pass or fail, with the checks, utilisation,
-slack, an Fmax estimate and the power estimate. When the gate passes, it also writes the
-build's register map into ``docs/architecture.md``. The limits are the spec's acceptance
+slack, an Fmax estimate and the power estimate, and the same figures as JSON in
+``<results>/hw/impl.json`` (R12), from which Phase 10's report and energy figures read
+them (SPEC.md, Tasks 10.3 and 10.5). When the gate passes, it also writes the build's
+register map into ``docs/architecture.md``. The limits are the spec's acceptance
 gate, not tunables, so they live here (as in D74). Exit status: 0 the gate passes, 1 it
 fails, 2 a file is missing or lacks a figure the gate needs.
 
@@ -26,7 +28,7 @@ Usage::
 
     uv run python hw/scripts/check_impl.py [--config configs/default.yaml] \\
         [--out-dir hw/build/out] [--header PATH] [--report reports/phase8_impl.md] \\
-        [--architecture docs/architecture.md]
+        [--architecture docs/architecture.md] [--results <results>/hw/impl.json]
 """
 
 from __future__ import annotations
@@ -37,11 +39,12 @@ import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
 from seizure.config import config_hash, load_config
+from seizure.eval.report import write_results
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_BUILD_DIR = REPO_ROOT / "hw" / "build"
@@ -496,6 +499,45 @@ def evaluate(out_dir: Path, header_path: Path, clock_mhz: float) -> Result:
     return result
 
 
+def _number(text: str) -> float | str:
+    try:
+        return float(text)
+    except ValueError:
+        return text
+
+
+def results_record(
+    result: Result, cfg_hash: str, commit: str, seed: int, clock_mhz: float
+) -> dict[str, object]:
+    """The gate's figures for ``<results>/hw/impl.json``: checks, utilisation, timing,
+    the Fmax estimate and Vivado's power estimate, with the PL's dynamic share."""
+    t = result.timing
+    return {
+        "task": "SPEC.md Tasks 8.3 and 8.4",
+        "config_sha256": cfg_hash,
+        "git_commit": commit,
+        "seed": seed,
+        "generated_utc": datetime.now(UTC).replace(microsecond=0).isoformat(),
+        "passed": result.ok,
+        "checks": [asdict(c) for c in result.checks],
+        "utilization": {
+            name: {"used": r.used, "available": r.available, "pct": r.pct}
+            for name, r in result.utilization.items()
+        },
+        "timing": None if t is None else {"summary": t.summary, "clock_period_ns": t.clocks},
+        "fmax_estimate_mhz": result.fmax_mhz,
+        "clock_mhz": clock_mhz,
+        "fclk0_actual_mhz": (
+            None if result.handoff is None else _actual_fclk_mhz(result.build_info, result.handoff)
+        ),
+        "power": {
+            "source": "Vivado report_power: a vectorless estimate, not a measurement",
+            "values": {name: _number(v) for name, v in result.power.items()},
+            "pl_dynamic_w": pl_dynamic_w(result.power),
+        },
+    }
+
+
 def _git_commit() -> str:
     try:
         run = {"cwd": REPO_ROOT, "capture_output": True, "text": True, "check": True}
@@ -684,8 +726,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--header", type=Path, default=None)
     ap.add_argument("--report", type=Path, default=DEFAULT_REPORT)
     ap.add_argument("--architecture", type=Path, default=DEFAULT_ARCHITECTURE)
+    ap.add_argument("--results", type=Path, default=None, help="default: <results>/hw/impl.json")
     args = ap.parse_args(argv)
     cfg = load_config(args.config, args.set)
+    results = args.results or Path(cfg.paths.results) / "hw" / "impl.json"
     try:
         header = args.header if args.header is not None else find_header(args.build_dir)
         result = evaluate(args.out_dir, header, cfg.hw.clock_mhz)
@@ -697,6 +741,7 @@ def main(argv: list[str] | None = None) -> int:
     cfg_hash, commit = config_hash(cfg), _git_commit()
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(render_report(result, cfg_hash, commit, args.out_dir), encoding="utf-8")
+    write_results(results, results_record(result, cfg_hash, commit, cfg.seed, cfg.hw.clock_mhz))
     failed = sum(not c.ok for c in result.checks)
     if failed:
         print(f"check_impl: {failed} check(s) failed; wrote {args.report}")

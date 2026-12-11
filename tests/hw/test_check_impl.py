@@ -12,6 +12,7 @@ D81, D83), so this pins the parser's reading of them, as D78 did for Phase 7.
 from __future__ import annotations
 
 import importlib.util
+import json
 import re
 import sys
 from pathlib import Path
@@ -479,6 +480,7 @@ def run(chk, build: Path, tmp_path: Path, *extra: str) -> tuple[int, str]:
     if not page.exists():
         page.write_text((chk.REPO_ROOT / "docs" / "architecture.md").read_text())
     args = ["--build-dir", str(build), "--out-dir", str(build / "out"), "--report", str(report)]
+    args += ["--results", str(tmp_path / "impl.json")]
     status = chk.main([*args, "--architecture", str(page), *extra])
     return status, report.read_text() if report.exists() else ""
 
@@ -508,6 +510,21 @@ def test_a_good_build_passes(chk, tmp_path: Path) -> None:
     assert "| `axi_dma_0` | `0x40400000` | `0x4040FFFF` | M_AXI_GP0 |" in report
     assert "| `n_channels` | in | 4 | `0x20` | 4 | `0x20` |" in report
     assert "| `hw_version` | out | 32 | `0x80` | 32 | `0x80` |" in report
+
+
+def test_the_figures_are_saved_for_phase_10(chk, tmp_path: Path) -> None:
+    status, _ = run(chk, write_build(tmp_path), tmp_path)
+    record = json.loads((tmp_path / "impl.json").read_text())
+    assert status == 0 and record["passed"]
+    assert record["power"]["values"]["Total On-Chip Power (W)"] == 1.712
+    assert record["power"]["values"]["Confidence Level"] == "Low"
+    assert record["power"]["pl_dynamic_w"] == pytest.approx(1.564 - 1.466)
+    assert "vectorless estimate" in record["power"]["source"]
+    assert record["utilization"]["DSPs"] == {"used": 22.0, "available": 220.0, "pct": 10.0}
+    assert record["fmax_estimate_mhz"] == pytest.approx(1000 / (10 - 1.234))
+    assert record["fclk0_actual_mhz"] == 100.0 and record["clock_mhz"] == 100.0
+    assert record["config_sha256"] and "git_commit" in record and record["seed"] == 1234
+    assert all({"name", "ok", "value", "limit"} == set(c) for c in record["checks"])
 
 
 def test_a_pass_writes_the_register_map_into_the_architecture_page(chk, tmp_path: Path) -> None:

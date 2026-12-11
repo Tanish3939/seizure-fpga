@@ -50,6 +50,10 @@ HOST_CXXFLAGS   := -std=c++14 -O2 -Wall -Wextra -Wno-unknown-pragmas -Wno-unused
 # steps from the environment.
 HLS_RUN    = mkdir -p hw/build && cd hw/build && HLS_ROOT="$(CURDIR)" HLS_STEPS="$(1)" \
              HLS_SETS="$(2)" $(VITIS_HLS) -f "$(CURDIR)/hw/hls/run_hls.tcl"
+# The testbench's log, then its match counts in <results>/hw/<step>.json for the final
+# report (Task 10.5); the recipe keeps the simulation's exit status.
+RECORD_SIM = cd "$(CURDIR)" && cat hw/build/$(1).log && $(RUN) python hw/scripts/record_sim.py \
+             $(CFG_ARGS) --step $(1) --log hw/build/$(1).log --exit $(2) && exit $(2)
 NEED_VITIS = @command -v $(VITIS_HLS) >/dev/null 2>&1 || { echo "make $(or $(MAKECMDGOALS),$@): \
 needs Vitis HLS 2022.2 or 2023.1 ($(VITIS_HLS) on PATH), which runs on Linux x86-64 only \
 (decisions D1, O1). Here, make hls-host runs the same C code on the vectors." >&2; exit 2; }
@@ -89,7 +93,7 @@ FOLD         ?=
 .PHONY: help setup test lint data baseline filter-golden train train-report quant vectors \
         personalize \
         hls-params hls-host hls-csim hls-cosim ip hls-ip bitstream impl-check deploy \
-        board-golden export-stream board-compare report FORCE
+        board-golden export-stream board-compare bench-host siena-data external-test report FORCE
 
 help: ## List targets and the phase that builds each one
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -138,7 +142,7 @@ $(HLS_PARAMS): FORCE
 		--vivado-tcl $(VIVADO_TCL_PARAMS)
 
 hls-host: $(HOST_TB) ## [Phase 7] Host C check without Vitis: the IP's C code on every local vector set
-	./$(HOST_TB) $(HOST_SETS)
+	./$(HOST_TB) $(HOST_SETS) > hw/build/host.log 2>&1; s=$$?; $(call RECORD_SIM,host,$$s)
 
 $(HOST_TB): $(HLS_SOURCES) $(HLS_TB) $(HLS_HOST_SHIMS) $(AP_TYPES_DIR)/include/ap_int.h
 	@test "$$(git -C $(AP_TYPES_DIR) rev-parse HEAD)" = "$(AP_TYPES_REV)" || { \
@@ -157,14 +161,14 @@ $(AP_TYPES_DIR)/include/ap_int.h:
 hls-csim: $(HLS_PARAMS) ## [Phase 7] HLS C simulation against the golden vectors (Linux, Vitis HLS)
 	$(NEED_VITIS)
 	$(call NEED_SETS,$(CSIM_SETS))
-	$(call HLS_RUN,csim,$(CSIM_SETS))
+	$(call HLS_RUN,csim,$(CSIM_SETS)) > "$(CURDIR)/hw/build/csim.log" 2>&1; s=$$?; $(call RECORD_SIM,csim,$$s)
 
 hls-cosim: $(HLS_PARAMS) ## [Phase 7] Synthesis, its budget check, then RTL co-simulation (Vitis HLS)
 	$(NEED_VITIS)
 	$(call NEED_SETS,$(COSIM_SETS))
 	@$(MAKE) --no-print-directory $(HLS_SYNTH_STAMP)
 	$(RUN) python hw/scripts/check_hls_report.py $(CFG_ARGS)
-	$(call HLS_RUN,cosim,$(COSIM_SETS))
+	$(call HLS_RUN,cosim,$(COSIM_SETS)) > "$(CURDIR)/hw/build/cosim.log" 2>&1; s=$$?; $(call RECORD_SIM,cosim,$$s)
 
 # Synthesis, rerun only when a source, the parameters (so the config) or the script changes.
 $(HLS_SYNTH_STAMP): $(HLS_SOURCES) hw/hls/run_hls.tcl
@@ -210,7 +214,16 @@ export-stream: ## [Phase 9] Write test streams for the board (CASES=chb01,chb02 
 board-compare: ## [Phase 9] Pull the board's results (BOARD=<ip>) and compare them with the host's
 	$(SEIZURE) board-compare $(CFG_ARGS) $(if $(BOARD),--board $(BOARD))
 
-report: ## [Phase 10] Regenerate every report from results files
+bench-host: ## [Phase 10] Time the FP32 model on this PC, for reference beside the board's numbers
+	$(SEIZURE) bench-host $(CFG_ARGS)
+
+siena-data: ## [Phase 10] Download Siena (20.3 GB) to paths.raw_siena, checked against its SHA256SUMS
+	$(SEIZURE) download $(CFG_ARGS) --set data.dataset=siena
+
+external-test: ## [Phase 10] The one Siena test (R7): from the commit tagged frozen-v1, on a clean tree
+	$(SEIZURE) external-test $(CFG_ARGS)
+
+report: ## [Phase 10] The final report from results files (CONFIG: the chosen run's), and the Phase 2, 5 and 6 reports
 	$(SEIZURE) report $(CFG_ARGS)
 
 FORCE:

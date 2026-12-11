@@ -9,6 +9,7 @@ passed.
 from __future__ import annotations
 
 import json
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,6 +37,21 @@ def repo_root() -> Path:
 @pytest.fixture(scope="session")
 def default_config_path() -> Path:
     return REPO_ROOT / "configs" / "default.yaml"
+
+
+@pytest.fixture(scope="session")
+def c_baseline(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The C baseline (``cpu_baseline/cnn_int.c``, Task 10.1), built once with its
+    Makefile and the system C compiler."""
+    build = tmp_path_factory.mktemp("cpu_baseline")
+    done = subprocess.run(
+        ["make", "-s", "-C", str(REPO_ROOT / "cpu_baseline"), f"BUILD={build}", "all"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    return build / "cnn_int"
 
 
 @pytest.fixture

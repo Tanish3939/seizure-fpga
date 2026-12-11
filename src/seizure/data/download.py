@@ -1,4 +1,5 @@
-"""Mirror CHB-MIT from PhysioNet with SHA-256 checks and resume (SPEC.md, Task 1.1).
+"""Mirror CHB-MIT (Task 1.1) or Siena (Task 10.4) from PhysioNet with SHA-256 checks
+and resume (SPEC.md).
 
 The project's ``SHA256SUMS.txt`` lists every file of the release. :func:`mirror`
 downloads each listed file (all cases, or the cases asked for) into the raw data
@@ -33,6 +34,7 @@ from pathlib import Path, PurePosixPath
 
 __all__ = [
     "CHBMIT_URL",
+    "SIENA_URL",
     "SUMS_NAME",
     "DownloadError",
     "MirrorResult",
@@ -48,12 +50,13 @@ log = logging.getLogger(__name__)
 
 #: The CHB-MIT release that Task 1.1 mirrors.
 CHBMIT_URL = "https://physionet.org/files/chbmit/1.0.0/"
+SIENA_URL = "https://physionet.org/files/siena-scalp-eeg/1.0.0/"
 SUMS_NAME = "SHA256SUMS.txt"
 STAMP_NAME = ".verified.json"
 PART_SUFFIX = ".part"
 USER_AGENT = "seizure-fpga-mirror/1.0 (research demonstrator)"
 CHUNK_BYTES = 1 << 20
-CASE_RE = re.compile(r"chb\d{2}")
+CASE_RE = re.compile(r"chb\d{2}|PN\d{2}")  # CHB-MIT's case folders, Siena's patients'
 
 _SUMS_LINE = re.compile(r"([0-9a-fA-F]{64})\s+\*?(\S.*)")
 _TRANSIENT = (
@@ -111,7 +114,8 @@ def parse_sha256sums(text: str) -> dict[str, str]:
 
 
 def case_of(relpath: str) -> str | None:
-    """The case directory a path belongs to (``chb01/chb01_03.edf`` -> ``chb01``)."""
+    """The case directory a path belongs to (``chb01/chb01_03.edf`` -> ``chb01``, and
+    Siena's ``PN01/PN01-1.edf`` -> ``PN01``)."""
     parts = PurePosixPath(relpath).parts
     if len(parts) > 1 and CASE_RE.fullmatch(parts[0]):
         return parts[0]

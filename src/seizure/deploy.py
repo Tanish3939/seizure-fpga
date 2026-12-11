@@ -8,10 +8,15 @@ copies what they list to ``<board.user>@<BOARD>:<board.deploy_dir>/`` over SSH, 
 - ``manifest.tsv``: a ``# target`` line (``user@host`` and the deploy folder), then one
   line per item, ``<local path><TAB><remote path>``, the remote path relative to the
   deploy folder. Items: ``board/`` as ``board``; the overlay's ``.bit``, ``.hwh`` and
-  ``.json`` into ``overlay/``; each vector set into ``vectors/``; each stream's three
-  files into ``streams/``; each extra profile into ``profiles/``; ``deploy_info.json``.
-- ``deploy_info.json``: the git commit, config hash and seed (R12), the target, and the
-  SHA-256 of everything copied, which the board's results files quote.
+  ``.json`` into ``overlay/``; the C baseline's source and Makefile into
+  ``cpu_baseline/`` and the header it includes into ``hw/hls/include/`` (Task 10.1; the
+  board builds it, so no binary from here is copied); each vector set into ``vectors/``;
+  each stream's three files into ``streams/``; each extra profile into ``profiles/``;
+  ``deploy_info.json``.
+- ``deploy_info.json``: the git commit, config hash and seed (R12), the resolved config
+  (the board's scripts read settings such as ``data.eval_hop_s`` there, having no YAML
+  reader, R11), the target, and the SHA-256 of everything copied, which the board's
+  results files quote.
 
 By default every local vector set (``vectors/*/meta.json``) and every exported stream
 (``<processed>/streams/*.npy``) goes; profiles go only when named, since each vector set
@@ -27,7 +32,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from seizure.config import Config
+from seizure.config import Config, config_to_dict
 from seizure.data.build import provenance
 from seizure.data.stream_export import streams_dir
 
@@ -35,6 +40,12 @@ __all__ = ["OVERLAY_FILES", "DeployError", "write_manifest"]
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OVERLAY_FILES = ("seizure_accel.bit", "seizure_accel.hwh", "seizure_accel.json")
+#: The C baseline (Task 10.1), as sources: ``make -C cpu_baseline test`` builds it there.
+CPU_BASELINE_FILES = (
+    "cpu_baseline/cnn_int.c",
+    "cpu_baseline/Makefile",
+    "hw/hls/include/accel_params.h",
+)
 STREAM_SUFFIXES = (".npy", ".json", ".bin")
 #: Remote paths are written into shell commands: keep them plain.
 SAFE_PATH = re.compile(r"[A-Za-z0-9._/-]+")
@@ -84,6 +95,11 @@ def write_manifest(
     if missing:
         raise DeployError(f"no overlay: {', '.join(missing)}; make bitstream writes them (Phase 8)")
     entries += [(p, f"overlay/{p.name}") for p in overlay]
+    baseline = [root / name for name in CPU_BASELINE_FILES]
+    missing = [str(p) for p in baseline if not p.is_file()]
+    if missing:
+        raise DeployError(f"no C baseline: {', '.join(missing)}")
+    entries += [(p, name) for p, name in zip(baseline, CPU_BASELINE_FILES, strict=True)]
     if vector_sets is None:
         vector_sets = sorted(p.parent for p in (root / "vectors").glob("*/meta.json"))
     sets = []
@@ -118,9 +134,13 @@ def write_manifest(
     info = out_dir / "deploy_info.json"
     record = {
         **provenance(cfg),
+        "config": config_to_dict(cfg),
         "target": f"{user}@{host}",
         "deploy_dir": dest,
         "overlay": {p.name: _sha256(p) for p in overlay},
+        "cpu_baseline": {
+            name: _sha256(p) for p, name in zip(baseline, CPU_BASELINE_FILES, strict=True)
+        },
         "vector_sets": sets,
         "streams": sent_streams,
         "profiles": sent_profiles,

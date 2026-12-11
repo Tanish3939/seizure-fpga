@@ -40,10 +40,17 @@ BUILT = {
     "personalize",
     "export-stream",
     "board-compare",
+    "external-test",
+    "report",
 }
 #: Built commands without --cases and --jobs.
-NO_JOBS = {"vectors", "export-stream", "board-compare"}
-EXTRA = {"config", "train-report", "deploy-manifest"}  # commands SPEC.md does not list
+NO_JOBS = {"vectors", "export-stream", "board-compare", "external-test", "report"}
+EXTRA = {
+    "config",
+    "train-report",
+    "deploy-manifest",
+    "bench-host",
+}  # commands SPEC.md does not list
 
 
 def test_stub_list_is_the_spec_list_minus_built_commands() -> None:
@@ -77,14 +84,18 @@ def test_config_command_applies_overrides(
     assert printed["seed"] == 7
 
 
-@pytest.mark.parametrize("name", sorted(STUBS))
-def test_stubs_exit_not_implemented(
-    default_config_path: Path, capsys: pytest.CaptureFixture[str], name: str
+def test_a_stub_exits_not_implemented(
+    default_config_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert main([name, "--config", str(default_config_path)]) == EXIT_NOT_IMPLEMENTED
+    """Every spec command is built; the stub handler stays for any added later."""
+    from seizure.cli import _stub
+    from seizure.config import load_config
+
+    assert not STUBS
+    handler = _stub("later", 12)
+    assert handler(load_config(default_config_path), argparse.Namespace()) == EXIT_NOT_IMPLEMENTED
     err = capsys.readouterr().err
-    assert "not implemented yet" in err
-    assert f"Phase {STUBS[name][0]}" in err
+    assert "not implemented yet" in err and "Phase 12" in err
 
 
 def test_bad_config_exits_2(default_config_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -109,14 +120,14 @@ def test_default_config_path_is_relative_to_repo_root(
 
 def test_module_entry_point(repo_root: Path) -> None:
     result = subprocess.run(
-        [sys.executable, "-m", "seizure.cli", "report"],
+        [sys.executable, "-m", "seizure.cli", "config"],
         cwd=repo_root,
         capture_output=True,
         text=True,
         check=False,
     )
-    assert result.returncode == EXIT_NOT_IMPLEMENTED
-    assert "Phase 10" in result.stderr
+    assert result.returncode == 0
+    assert "# sha256:" in result.stdout
 
 
 @pytest.mark.parametrize(
@@ -140,12 +151,38 @@ def test_case_and_job_flags_are_checked(
     assert "expected" in capsys.readouterr().err
 
 
-def test_download_refuses_siena(
-    default_config_path: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    ("dataset", "url", "folder"),
+    [
+        ("chbmit", "https://physionet.org/files/chbmit/1.0.0/", "raw_chbmit"),
+        ("siena", "https://physionet.org/files/siena-scalp-eeg/1.0.0/", "raw_siena"),
+    ],
+)
+def test_download_mirrors_the_configured_dataset(
+    default_config_path: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    dataset: str,
+    url: str,
+    folder: str,
 ) -> None:
-    code = main(["download", "--config", str(default_config_path), "--set", "data.dataset=siena"])
-    assert code == EXIT_BAD_CONFIG
-    assert "only CHB-MIT" in capsys.readouterr().err
+    """``data.dataset`` picks the release: Siena arrived in Phase 10 (Task 10.4)."""
+    from seizure.data import download
+
+    calls = []
+
+    def fake_mirror(base_url: str, dest: Path, cases: object, *, jobs: int) -> object:
+        calls.append((base_url, Path(dest), cases, jobs))
+        return download.MirrorResult(3, 0, 0, 3, 1500)
+
+    monkeypatch.setattr(download, "mirror", fake_mirror)
+    sets = [f"data.dataset={dataset}", f"paths.{folder}={tmp_path / 'raw'}"]
+    args = ["download", "--config", str(default_config_path), "--cases", "PN01"]
+    code = main([*args, *(a for kv in sets for a in ("--set", kv))])
+    assert code == 0
+    assert calls == [(url, tmp_path / "raw", ("PN01",), calls[0][3])]
+    assert "3 files verified" in capsys.readouterr().out
 
 
 def test_build_data_refuses_siena(
